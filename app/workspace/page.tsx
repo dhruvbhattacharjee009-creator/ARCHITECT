@@ -128,7 +128,7 @@ export default function WorkspacePage() {
         : project;
       if (sourceProject !== project) persist(sourceProject);
       const files = sourceProject.files.map((file) => ({ path: file.path, content: file.content }));
-      const response = await fetch("/api/ai/code", {
+      const response = await fetch("/api/ai/build", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ brief: buildBrief, files })
@@ -139,7 +139,7 @@ export default function WorkspacePage() {
         createFileChange(sourceProject, item.path, item.content, crypto.randomUUID(), item.reason)
       );
       setProposals((current) => [...current, ...staged]);
-      setGenerationMessage("Generated " + staged.length + " proposal(s). Review every diff before applying.");
+      setGenerationMessage("Pipeline complete: " + (payload.stages || []).join(" → ") + ". Review passed; " + staged.length + " proposal(s) are ready for your approval.");
     } catch (error) {
       setGenerationMessage(error instanceof Error ? error.message : "Code generation failed.");
     } finally {
@@ -201,9 +201,9 @@ export default function WorkspacePage() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#252835] px-4 py-3"><div className="flex items-center gap-2 text-xs text-[#b9bbca]">{activeFile?.path ?? "No file selected"}{!saved && <span className="text-[#e6b86c]">• Unsaved</span>}</div><div className="flex gap-2"><button onClick={downloadCurrent} disabled={!activeFile} className="flex items-center gap-1.5 rounded-md border border-[#343047] px-3 py-2 text-[10px] text-[#c7c3df] disabled:opacity-40"><ArrowDownToLine size={13}/> Download</button><button onClick={saveCurrent} disabled={!activeFile || saved} className="flex items-center gap-1.5 rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:opacity-40"><Save size={13}/> Save</button></div></div>
         {backupMessage && <div role="status" className="border-b border-[#252835] px-4 py-2 text-[10px] text-[#a99aff]">{backupMessage}</div>}
         <div className="border-b border-[#252835] bg-[#11131d] p-4">
-          <div className="mb-2 flex items-center justify-between gap-2"><div><div className="text-xs font-semibold tracking-[.12em] text-[#d8d4f0]">BUILD WITH ARCHITECT</div><p className="mt-1 text-[10px] text-[#85899b]">Describe the implementation. Generated files remain proposals until you approve them.</p></div><span className="rounded-full border border-[#39334f] px-2 py-1 text-[9px] text-[#b7aaff]">Approval required</span></div>
+          <div className="mb-2 flex items-center justify-between gap-2"><div><div className="text-xs font-semibold tracking-[.12em] text-[#d8d4f0]">BUILD WITH ARCHITECT</div><p className="mt-1 text-[10px] text-[#85899b]">Planning, coding, review and one repair pass run in sequence. Generated files remain proposals until you approve them.</p></div><span className="rounded-full border border-[#39334f] px-2 py-1 text-[9px] text-[#b7aaff]">Approval required</span></div>
           <textarea value={buildBrief} onChange={(event) => setBuildBrief(event.target.value)} placeholder="Example: Build a responsive task manager with project lists, task creation, filters and local persistence…" className="min-h-[82px] w-full rounded-lg border border-[#292b39] bg-[#0b0c12] p-3 text-xs leading-5 text-[#d9d8e5] outline-none focus:border-[#7565db]" />
-          <div className="mt-2 flex flex-wrap items-center gap-3"><button onClick={generateCode} disabled={generating || buildBrief.trim().length < 12} className="rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:opacity-40">{generating ? "Generating…" : "Generate code proposals"}</button><span role="status" className="text-[10px] text-[#a99aff]">{generationMessage}</span></div>
+          <div className="mt-2 flex flex-wrap items-center gap-3"><button onClick={generateCode} disabled={generating || buildBrief.trim().length < 12} className="rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:opacity-40">{generating ? "Running build pipeline…" : "Build with ARCHITECT"}</button><span role="status" className="text-[10px] text-[#a99aff]">{generationMessage}</span></div>
           {proposals.length > 0 && <div className="mt-4 space-y-3">{proposals.map((change) => <div key={change.id} className="overflow-hidden rounded-lg border border-[#343047]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343047] px-3 py-2"><div className="min-w-0"><div className="truncate text-[10px] font-semibold text-[#d8d4f0]">{change.path}</div><div className="text-[9px] text-[#85899b]">{change.reason || "AI-proposed file change"} · {getFileChangeState(project, change)}</div></div><div className="flex gap-2"><button onClick={() => approveGenerated(change)} disabled={getFileChangeState(project, change) !== "pending"} className="rounded-md bg-[#65d6c6] px-3 py-1.5 text-[10px] font-semibold text-[#071412] disabled:opacity-40">Approve</button><button onClick={() => rejectGenerated(change)} className="rounded-md border border-[#51404a] px-3 py-1.5 text-[10px] text-[#e4a6b4]">Reject</button></div></div>
             <div className="max-h-44 overflow-auto p-2 font-mono text-[10px] leading-5">{buildChangePreview(change.baseContent, change.proposedContent).map((line, index) => <div key={index} className={line.kind === "add" ? "whitespace-pre-wrap bg-[#17332e] px-2 text-[#8de0c9]" : line.kind === "remove" ? "whitespace-pre-wrap bg-[#3a202b] px-2 text-[#f0a6b6]" : "whitespace-pre-wrap px-2 text-[#8d91a1]"}>{line.kind === "add" ? "+ " : line.kind === "remove" ? "− " : "  "}{line.text || " "}</div>)}</div>
