@@ -16,6 +16,7 @@ const MAX_TOTAL_BYTES = 5 * 1024 * 1024;
 type Repo = { id: number; full_name: string; default_branch: string | null };
 type RemoteTree = { tree?: Array<{ path?: string; type?: string }>; truncated?: boolean };
 type ApiError = { message?: string };
+type PullRequest = { html_url: string; number: number };
 
 function jsonError(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });
@@ -100,6 +101,33 @@ export async function POST(request: Request) {
     });
     const branch = `architect/import-${Date.now()}-${randomUUID().slice(0, 8)}`;
     await github(token, `/repos/${repo.full_name}/git/refs`, "POST", { ref: `refs/heads/${branch}`, sha: commit.sha });
+
+    // A branch is a successful, safe publish even if PR creation is not permitted.
+    let pullRequest: PullRequest | null = null;
+    let pullRequestError: string | null = null;
+    try {
+      pullRequest = await github<PullRequest>(token, `/repos/${repo.full_name}/pulls`, "POST", {
+        title: "Review project files from ARCHITECT",
+        head: branch,
+        base: repo.default_branch,
+        body: [
+          "## ARCHITECT project import",
+          "",
+          `This pull request contains ${files.length} approved workspace file(s).`,
+          "",
+          "- Created on a separate branch by ARCHITECT.",
+          "- Existing repository paths were checked for collisions before publishing.",
+          "- The default branch has not been modified.",
+          "- Please review the changes and run the repository's checks before merging."
+        ].join("\n")
+      });
+    } catch (error) {
+      const status = (error as Error & { status?: number }).status;
+      pullRequestError = status === 403
+        ? "Branch created successfully, but GitHub denied pull-request creation. Grant the App Pull requests: Read and write permission and reinstall it to enable automatic PRs."
+        : "Branch created successfully, but automatic pull-request creation failed. You can open the branch on GitHub and create a PR manually.";
+    }
+
     return NextResponse.json({
       published: true,
       repository: repo.full_name,
@@ -107,12 +135,15 @@ export async function POST(request: Request) {
       commit: commit.sha,
       commitUrl: commit.html_url,
       filesPublished: files.length,
+      pullRequestUrl: pullRequest?.html_url ?? null,
+      pullRequestNumber: pullRequest?.number ?? null,
+      pullRequestError,
       note: "Files were committed to a new branch. The repository default branch was not changed."
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const status = (error as Error & { status?: number }).status;
     if (status === 404) return jsonError("GitHub could not find the repository branch or Git object. No default-branch changes were made.", 404);
-    if (status === 403) return jsonError("GitHub denied this operation. Confirm the App has Contents: Read and write permission and has been reinstalled on the repository.", 403);
+    if (status === 403) return jsonError("GitHub denied this operation. Confirm the App has Contents: Read and write permission and has been installed on the selected repository.", 403);
     if (status === 409) return jsonError("The repository changed during publishing. Refresh the connection and try again.", 409);
     return jsonError("Publishing failed. Check the GitHub App permissions and try again.", 502);
   }
