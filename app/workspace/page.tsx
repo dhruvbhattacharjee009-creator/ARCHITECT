@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine, ArrowLeft, Check, FilePlus2, Folder, FolderOpen, Save, Terminal as TerminalIcon, X } from "lucide-react";
 import { createProject, loadProject, saveProject, type WorkspaceProject } from "@/lib/workspace/storage";
+import AuthControl from "@/components/auth-control";
 
 export default function WorkspacePage() {
   const [project, setProject] = useState<WorkspaceProject | null>(null);
@@ -89,7 +90,7 @@ export default function WorkspacePage() {
   return <main className="min-h-screen bg-[#0b0c12] text-[#e9e8f2]">
     <header className="flex h-16 items-center justify-between border-b border-[#252835] px-4 md:px-7">
       <div className="flex items-center gap-3"><a href="/" className="rounded-lg p-2 text-[#a99aff] hover:bg-[#1b1c29]" aria-label="Back to dashboard"><ArrowLeft size={18}/></a><div><div className="text-xs font-semibold tracking-[.16em]">ARCHITECT <span className="text-[#626779]">/ WORKSPACE</span></div><div className="mt-0.5 text-[11px] text-[#8d91a1]">{project.name}</div></div></div>
-      <div className="flex items-center gap-2 text-[10px] text-[#8d91a1]"><span className="h-2 w-2 rounded-full bg-[#65d6c6]"/> Saved locally in this browser</div>
+      <div className="flex items-center gap-3 text-[10px] text-[#8d91a1]"><span className="hidden sm:flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#65d6c6]"/> Saved locally in this browser</span><AuthControl/></div>
     </header>
     <div className="grid min-h-[calc(100vh-64px)] grid-cols-1 md:grid-cols-[230px_minmax(0,1fr)]">
       <aside className="border-b border-[#252835] bg-[#0e1018] p-4 md:border-b-0 md:border-r">
