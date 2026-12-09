@@ -114,7 +114,9 @@ export default function WorkspacePage() {
         ? { ...project, files: project.files.map((file) => file.path === selected ? { ...file, content: draft, updatedAt: new Date().toISOString() } : file) }
         : project;
       const bytes = createWorkspaceZip(current.files);
-      const blob = new Blob([bytes], { type: "application/zip" });
+      const blobBuffer = new ArrayBuffer(bytes.byteLength);
+      new Uint8Array(blobBuffer).set(bytes);
+      const blob = new Blob([blobBuffer], { type: "application/zip" });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
