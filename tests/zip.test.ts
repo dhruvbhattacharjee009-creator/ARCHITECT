@@ -35,7 +35,9 @@ test("rejects files larger than the per-file limit", () => {
 });
 
 test("rejects empty and excessive file lists", () => {
-  assert.throws(() => createWorkspaceZip([]), /1–300/);
+  assert.throws(() => createWorkspaceZip([]), /1–302/);
+  const tooMany = Array.from({ length: 303 }, (_, index) => ({ path: `file-${index}.txt`, content: "", updatedAt: "" }));
+  assert.throws(() => createWorkspaceZip(tooMany), /1–302/);
 });
 
 test("build-ready ZIP includes the manual workflow and setup guide", () => {
