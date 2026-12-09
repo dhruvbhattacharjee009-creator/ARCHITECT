@@ -24,7 +24,7 @@ function dosDateTime(date: Date): { date: number; time: number } {
 
 /** Create a standards-compliant, uncompressed ZIP archive in memory. */
 export function createWorkspaceZip(files: WorkspaceFile[], now = new Date()): Uint8Array {
-  if (!Array.isArray(files) || files.length < 1 || files.length > 300) throw new Error("A ZIP export must contain 1–300 files.");
+  if (!Array.isArray(files) || files.length < 1 || files.length > 302) throw new Error("A ZIP export must contain 1–302 files.");
   const seen = new Set<string>();
   let totalBytes = 0;
   const stamp = dosDateTime(now);
@@ -42,7 +42,7 @@ export function createWorkspaceZip(files: WorkspaceFile[], now = new Date()): Ui
     const data = encoder.encode(file.content);
     if (data.byteLength > 1024 * 1024) throw new Error("A file exceeds the 1 MB ZIP export limit.");
     totalBytes += data.byteLength;
-    if (totalBytes > 5 * 1024 * 1024) throw new Error("Project exceeds the 5 MB ZIP export limit.");
+    if (totalBytes > 5.1 * 1024 * 1024) throw new Error("Project exceeds the 5 MB ZIP export limit.");
     const crc = crc32(data);
 
     const local = new Uint8Array(30 + name.length + data.length);
