@@ -60,3 +60,15 @@ export async function createInstallationToken(installationId:number):Promise<str
   if(!body.token) throw new Error("GitHub returned no installation token.");
   return body.token;
 }
+
+/** Verify the installation belongs to the signed-in personal GitHub account. */
+export async function verifyInstallationOwner(installationId:number,userId:number):Promise<boolean> {
+  const jwt=createGitHubAppJwt();
+  const response=await fetch(`https://api.github.com/app/installations/${installationId}`,{
+    headers:{Authorization:`Bearer ${jwt}`,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},
+    cache:"no-store"
+  });
+  if(!response.ok) return false;
+  const data=await response.json() as {account?:{id?:number}};
+  return data.account?.id===userId;
+}
