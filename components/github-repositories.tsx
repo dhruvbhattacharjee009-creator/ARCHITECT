@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Github, RefreshCw, Lock, Globe, ExternalLink, UploadCloud } from "lucide-react";
+import { Github, RefreshCw, Lock, Globe, ExternalLink, UploadCloud, DownloadCloud } from "lucide-react";
 
 type Repo = { id: number; fullName: string; isPrivate: boolean; url: string; defaultBranch: string | null };
 type State = { configured: boolean; connected: boolean; totalCount?: number; repositories: Repo[]; error?: string };
@@ -12,6 +12,7 @@ export default function GitHubRepositories({ files = [] }: { files?: WorkspaceFi
   const [loading, setLoading] = useState(false);
   const [selectedRepo, setSelectedRepo] = useState("");
   const [publishing, setPublishing] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [publishMessage, setPublishMessage] = useState("");
   const [publishUrl, setPublishUrl] = useState("");
 
@@ -25,6 +26,28 @@ export default function GitHubRepositories({ files = [] }: { files?: WorkspaceFi
     } catch {
       setState({ configured: false, connected: false, repositories: [], error: "Could not check GitHub App connection." });
     } finally { setLoading(false); }
+  }
+
+  async function importFromGitHub() {
+    if (!selectedRepo || importing) return;
+    const repo = state?.repositories.find(item => String(item.id) === selectedRepo);
+    if (!repo) return;
+    if (!window.confirm(`Load the default branch of ${repo.fullName} into ARCHITECT? This replaces the current browser workspace. Save or back it up first if needed.`)) return;
+    setImporting(true);
+    setPublishMessage("Loading repository files from GitHub…");
+    try {
+      const response = await fetch("/api/github/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repositoryId: Number(selectedRepo) })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load repository.");
+      window.dispatchEvent(new CustomEvent("architect:load-github-project", { detail: data.project }));
+      setPublishMessage(`Loaded ${data.fileCount} files from ${data.repository} (${data.branch}). Workspace replaced locally.`);
+    } catch (error) {
+      setPublishMessage(error instanceof Error ? error.message : "Could not load repository.");
+    } finally { setImporting(false); }
   }
 
   async function publish() {
@@ -71,8 +94,9 @@ export default function GitHubRepositories({ files = [] }: { files?: WorkspaceFi
           <select id="architect-target-repo" value={selectedRepo} onChange={event => setSelectedRepo(event.target.value)} className="w-full rounded-md border border-[#343047] bg-[#0e1018] px-3 py-2 text-[11px] text-[#d8d4f0]">
             {state.repositories.map(repo => <option key={repo.id} value={repo.id}>{repo.fullName}</option>)}
           </select>
+          <button onClick={() => void importFromGitHub()} disabled={importing || !selectedRepo} className="mt-2 flex w-full items-center justify-center gap-2 rounded-md border border-[#514878] px-3 py-2 text-[10px] font-semibold text-[#c7c3df] disabled:cursor-not-allowed disabled:opacity-50"><DownloadCloud size={13}/>{importing ? "Loading repository…" : "Load repository into workspace"}</button>
           <button onClick={() => void publish()} disabled={!files.length || publishing || !selectedRepo} className="mt-2 flex w-full items-center justify-center gap-2 rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:cursor-not-allowed disabled:opacity-50"><UploadCloud size={13}/>{publishing ? "Publishing…" : `Publish ${files.length} workspace file(s) and open PR`}</button>
-          <p className="mt-2 text-[9px] leading-4 text-[#85899b]">Requires GitHub App Contents: Read and write and Pull requests: Read and write. Creates a new branch, refuses path collisions, and never updates the default branch.</p>
+          <p className="mt-2 text-[9px] leading-4 text-[#85899b]">Loading requires Contents: Read. Publishing requires Contents: Read and write; automatic PRs also require Pull requests: Read and write. Import replaces the local workspace after confirmation.</p>
           {publishMessage && <p role="status" className="mt-2 break-words text-[10px] text-[#a99aff]">{publishMessage}</p>}
           {publishUrl && <a href={publishUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[10px] text-[#65d6c6]">Open GitHub review <ExternalLink size={11}/></a>}
         </div>
