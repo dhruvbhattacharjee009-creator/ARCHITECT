@@ -2,7 +2,7 @@
 
 **A free-first AI engineering workspace for students and independent builders.**
 
-ARCHITECT is being built as a real engineering workflow: plan a project, manage its files, connect an explicitly configured model, review generated changes, and test before publishing.
+ARCHITECT is a real engineering workspace in active development: plan a project, manage its files, connect an explicitly configured model, review generated changes, and publish approved work for human review.
 
 ## Current implementation
 
@@ -12,16 +12,20 @@ ARCHITECT is being built as a real engineering workflow: plan a project, manage 
 - Deterministic project planner exposed through a validated API route. It is rule-based, not an LLM.
 - Server-side OpenAI-compatible provider adapter and provider status endpoint.
 - GitHub OAuth sign-in foundation with signed HTTP-only sessions.
-- AI generation API requires a valid signed-in session.
-- AI generation is disabled by default until deployment abuse controls and provider configuration are ready.
-- GitHub Actions production build is used for continuous integration.
+- Staged AI build pipeline with reviewable change sets; one configured model is used sequentially, not independent autonomous agents.
+- GitHub App repository discovery and safe publishing to a new branch.
+- Publishing checks repository path collisions and leaves the default branch untouched.
+- Automatic pull-request creation after publishing, when the GitHub App has Pull requests write permission.
+- ZIP export and a manually triggered GitHub Actions build-worker template.
 
 ## Important limitations
 
-- GitHub OAuth requires operator-created OAuth App credentials and a registered callback URL.
-- Projects currently persist in the browser's local storage; there is no account-backed cloud sync yet.
+- GitHub OAuth and GitHub App features require operator-created credentials and server-side environment configuration.
+- Projects currently persist in browser local storage; account-backed cloud sync is not implemented.
 - No live AI provider is connected by default. Open model weights do not mean hosted inference is free.
-- No real shell, isolated code runner, Git push/pull, autonomous multi-agent execution, or end-to-end browser test is claimed yet.
+- AI generation remains disabled until authentication, provider configuration, allowlisting and deployment abuse controls are ready.
+- No real shell, general-purpose isolated code runner, autonomous multi-agent execution, or complete end-to-end browser test is claimed.
+- The GitHub App installation and publish flow still requires real operator configuration and end-to-end testing on the deployed HTTPS site.
 - Free inference providers may impose quotas, data-use conditions and rate limits. ARCHITECT will not silently fall back to a paid model.
 
 ## Run locally
@@ -35,7 +39,7 @@ Requires Node.js 20.9 or newer.
 
 ## Environment configuration
 
-See [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md) and [`.env.example`](.env.example). OAuth credentials, session signing secrets and model API keys must be server-side environment variables. Never commit real secrets or use `NEXT_PUBLIC_*` for private credentials.
+See [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md), [docs/GITHUB-APP.md](docs/GITHUB-APP.md), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [.env.example](.env.example). OAuth credentials, session signing secrets, GitHub App private keys and model API keys must be server-side environment variables. Never commit real secrets or use `NEXT_PUBLIC_*` for private credentials.
 
 Keep `ARCHITECT_AI_GENERATION_ENABLED=false` until authentication, deployment abuse controls and an explicitly approved provider are configured.
 
@@ -45,19 +49,16 @@ Keep `ARCHITECT_AI_GENERATION_ENABLED=false` until authentication, deployment ab
 - Never execute untrusted repository code on the web server.
 - Future workers must be isolated, time-limited, resource-limited and auditable.
 - Generated changes must remain unpublished until the user approves them.
-
-## License
-
-MIT
+- Publishing creates a separate branch; the default branch is never updated by ARCHITECT.
 
 ## Isolated build worker (starter)
 
 A copyable, manually triggered GitHub Actions workflow is available at [docs/templates/architect-user-build.yml](docs/templates/architect-user-build.yml). It runs in a user's own repository with read-only permissions, no supplied secrets, bounded timeouts, and short-lived artifacts. See [docs/BUILD-WORKER.md](docs/BUILD-WORKER.md) for setup and limitations. This is not yet integrated with the ARCHITECT dashboard and does not execute browser-local workspace files.
 
-## GitHub App repository discovery
+## GitHub App integration
 
-The workspace includes an initial read-only GitHub App integration. See [docs/GITHUB-APP.md](docs/GITHUB-APP.md) for operator setup. It lists repositories granted to a personal-account installation; it does not yet push files, dispatch workflows, or retrieve build artifacts. The App must be configured with server-side secrets before connection can work.
+The workspace can list repositories granted to a personal-account installation, publish approved workspace files to a new branch, and open a pull request for review. See [docs/GITHUB-APP.md](docs/GITHUB-APP.md) for operator setup. The App must be configured with server-side secrets and **Metadata: Read-only**, **Contents: Read and write**, and **Pull requests: Read and write** permissions. Organization installations are intentionally not supported by this initial flow.
 
 ## Deployment
 
-ARCHITECT requires a Next.js-capable host because it uses server-side API routes. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the deployment checklist and safe environment configuration. A live URL is only available after the hosting provider completes deployment; GitHub Actions CI is not itself a public website host.
+ARCHITECT requires a Next.js-capable host because it uses server-side API routes. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the deployment checklist and safe environment configuration.
