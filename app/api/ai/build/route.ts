@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { readSessionCookie, sessionCookieName } from "@/lib/auth/session";
 import { routeModelRequest } from "@/lib/ai/router";
+import { isAiUserAllowed } from "@/lib/ai/access-control";
 import { isSafeWorkspacePath } from "@/lib/workspace/storage";
 import { parseBuildChanges, parseBuildReview, serializeBuildChanges, type BuildFile } from "@/lib/ai/build-pipeline";
 
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const user = readSessionCookie(cookies().get(sessionCookieName)?.value);
   if (!user) return NextResponse.json({ error: "Sign in with GitHub before starting an AI build." }, { status: 401 });
+  if (!isAiUserAllowed(user.id)) return NextResponse.json({ error: "AI generation is restricted until the deployment owner adds your GitHub account to the server-side allowlist." }, { status: 403 });
 
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 }); }
