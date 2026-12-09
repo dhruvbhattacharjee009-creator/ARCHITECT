@@ -123,10 +123,11 @@ export default function WorkspacePage() {
     setGenerating(true);
     setGenerationMessage("Requesting structured code from the configured AI provider…");
     try {
-      const files = project.files.map((file) => ({
-        path: file.path,
-        content: file.path === selected && !saved ? draft : file.content
-      }));
+      const sourceProject = activeFile && !saved
+        ? { ...project, files: project.files.map((file) => file.path === selected ? { ...file, content: draft, updatedAt: new Date().toISOString() } : file) }
+        : project;
+      if (sourceProject !== project) persist(sourceProject);
+      const files = sourceProject.files.map((file) => ({ path: file.path, content: file.content }));
       const response = await fetch("/api/ai/code", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -135,7 +136,7 @@ export default function WorkspacePage() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Code generation failed.");
       const staged = payload.changes.map((item: { path: string; content: string; reason?: string }) =>
-        createFileChange(project, item.path, item.content, crypto.randomUUID(), item.reason)
+        createFileChange(sourceProject, item.path, item.content, crypto.randomUUID(), item.reason)
       );
       setProposals((current) => [...current, ...staged]);
       setGenerationMessage("Generated " + staged.length + " proposal(s). Review every diff before applying.");
