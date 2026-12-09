@@ -1,0 +1,85 @@
+name: ARCHITECT User-Owned Build Worker
+
+# Copy this workflow into the USER'S OWN repository.
+# It runs only when the repository owner manually starts it.
+on:
+  workflow_dispatch:
+    inputs:
+      run_tests:
+        description: "Run the repository test script when present"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: architect-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test (ephemeral runner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout selected revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+        continue-on-error: true
+
+      - name: Validate project manifest
+        id: manifest
+        shell: bash
+        run: |
+          if [ ! -f package.json ]; then
+            echo "::error::This starter worker currently supports Node.js projects with package.json."
+            exit 1
+          fi
+          node -e "const p=require('./package.json'); if(!p || typeof p!=='object') process.exit(1); console.log('Project:', p.name || '(unnamed)'); console.log('Scripts:', JSON.stringify(p.scripts || {}));"
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        timeout-minutes: 5
+
+      - name: Run tests
+        if: inputs.run_tests
+        shell: bash
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
+            npm test -- --runInBand
+          else
+            echo "No test script declared; test step skipped."
+          fi
+        timeout-minutes: 5
+
+      - name: Build project
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.build ? 0 : 1)"; then
+            npm run build
+          else
+            echo "::error::No build script declared in package.json."
+            exit 1
+          fi
+        timeout-minutes: 5
+
+      - name: Upload build output
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: architect-build-${{ github.run_number }}
+          path: |
+            dist/
+            build/
+            out/
+            .next/
+          if-no-files-found: warn
+          retention-days: 3
