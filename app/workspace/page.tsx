@@ -13,7 +13,8 @@ export default function WorkspacePage() {
   const [showNew, setShowNew] = useState(false);
   const [terminalInput, setTerminalInput] = useState("");
   const [terminalLines, setTerminalLines] = useState<string[]>(["ARCHITECT local workspace", "Type help to see available read-only commands."]);
-  const [saved, setSaved] = useState(true);\n  const [backupMessage, setBackupMessage] = useState("");
+  const [saved, setSaved] = useState(true);
+  const [backupMessage, setBackupMessage] = useState("");
 
   useEffect(() => {
     let current = loadProject();
@@ -74,7 +75,41 @@ export default function WorkspacePage() {
     setTerminalInput("");
   }
 
-  function exportProject() {\n    if (!project) return;\n    const current = activeFile && !saved ? { ...project, files: project.files.map((file) => file.path === selected ? { ...file, content: draft, updatedAt: new Date().toISOString() } : file) } : project;\n    try {\n      const backup = createProjectBackup(current);\n      saveProject(current);\n      setProject(current);\n      setSaved(true);\n      const blob = new Blob([backup], { type: "application/json;charset=utf-8" });\n      const url = URL.createObjectURL(blob);\n      const anchor = document.createElement("a");\n      anchor.href = url;\n      anchor.download = `${current.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "architect-project"}.architect.json`;\n      anchor.click();\n      URL.revokeObjectURL(url);\n      setBackupMessage("Project backup exported.");\n    } catch (error) { setBackupMessage(error instanceof Error ? error.message : "Could not export this project."); }\n  }\n\n  async function importProject(event: React.ChangeEvent<HTMLInputElement>) {\n    const file = event.target.files?.[0];\n    if (!file) return;\n    try {\n      if (file.size > 6 * 1024 * 1024) throw new Error("Backup file is larger than 6 MB.");\n      const imported = parseProjectBackup(await file.text());\n      if (!window.confirm(`Replace the current workspace with "${imported.name}"? Export a backup first if you want to keep the current project.`)) return;\n      persist(imported);\n      setSelected(imported.files[0]?.path ?? "");\n      setSaved(true);\n      setBackupMessage(`Imported ${imported.files.length} files from ${file.name}.`);\n    } catch (error) { setBackupMessage(error instanceof Error ? error.message : "Could not import this backup."); }\n    finally { event.target.value = ""; }\n  }\n\n  function downloadCurrent() {
+  function exportProject() {
+    if (!project) return;
+    const current = activeFile && !saved ? { ...project, files: project.files.map((file) => file.path === selected ? { ...file, content: draft, updatedAt: new Date().toISOString() } : file) } : project;
+    try {
+      const backup = createProjectBackup(current);
+      saveProject(current);
+      setProject(current);
+      setSaved(true);
+      const blob = new Blob([backup], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${current.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "architect-project"}.architect.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setBackupMessage("Project backup exported.");
+    } catch (error) { setBackupMessage(error instanceof Error ? error.message : "Could not export this project."); }
+  }
+
+  async function importProject(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 6 * 1024 * 1024) throw new Error("Backup file is larger than 6 MB.");
+      const imported = parseProjectBackup(await file.text());
+      if (!window.confirm(`Replace the current workspace with "${imported.name}"? Export a backup first if you want to keep the current project.`)) return;
+      persist(imported);
+      setSelected(imported.files[0]?.path ?? "");
+      setSaved(true);
+      setBackupMessage(`Imported ${imported.files.length} files from ${file.name}.`);
+    } catch (error) { setBackupMessage(error instanceof Error ? error.message : "Could not import this backup."); }
+    finally { event.target.value = ""; }
+  }
+
+  function downloadCurrent() {
     if (!activeFile) return;
     const blob = new Blob([draft], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -101,7 +136,8 @@ export default function WorkspacePage() {
       </aside>
       <section className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#252835] px-4 py-3"><div className="flex items-center gap-2 text-xs text-[#b9bbca]">{activeFile?.path ?? "No file selected"}{!saved && <span className="text-[#e6b86c]">• Unsaved</span>}</div><div className="flex gap-2"><button onClick={downloadCurrent} disabled={!activeFile} className="flex items-center gap-1.5 rounded-md border border-[#343047] px-3 py-2 text-[10px] text-[#c7c3df] disabled:opacity-40"><ArrowDownToLine size={13}/> Download</button><button onClick={saveCurrent} disabled={!activeFile || saved} className="flex items-center gap-1.5 rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:opacity-40"><Save size={13}/> Save</button></div></div>
-        {backupMessage && <div role="status" className="border-b border-[#252835] px-4 py-2 text-[10px] text-[#a99aff]">{backupMessage}</div>}\n        <div className="min-h-[340px] flex-1 p-3 md:p-5"><textarea aria-label="File editor" spellCheck={false} value={draft} onChange={(event) => { setDraft(event.target.value); setSaved(false); }} className="h-full min-h-[320px] w-full resize-y rounded-lg border border-[#252835] bg-[#0e1018] p-4 font-mono text-xs leading-6 text-[#d9d8e5] outline-none focus:border-[#7565db]" /></div>
+        {backupMessage && <div role="status" className="border-b border-[#252835] px-4 py-2 text-[10px] text-[#a99aff]">{backupMessage}</div>}
+        <div className="min-h-[340px] flex-1 p-3 md:p-5"><textarea aria-label="File editor" spellCheck={false} value={draft} onChange={(event) => { setDraft(event.target.value); setSaved(false); }} className="h-full min-h-[320px] w-full resize-y rounded-lg border border-[#252835] bg-[#0e1018] p-4 font-mono text-xs leading-6 text-[#d9d8e5] outline-none focus:border-[#7565db]" /></div>
         <div className="border-t border-[#252835] bg-[#0e1018]">
           <div className="flex items-center gap-2 border-b border-[#252835] px-4 py-2 text-[10px] font-semibold tracking-[.12em] text-[#969aab]"><TerminalIcon size={14}/> LOCAL FILE CONSOLE <span className="font-normal tracking-normal text-[#626779]">· not an OS shell</span></div>
           <div className="max-h-36 overflow-auto px-4 py-3 font-mono text-[10px] leading-5 text-[#aeb1c0]">{terminalLines.map((line, index) => <div key={index} className="whitespace-pre-wrap">{line}</div>)}</div>
