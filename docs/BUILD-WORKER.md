@@ -27,7 +27,7 @@ The workspace's **Export Build ZIP** action now packages the current project fil
 5. Select **ARCHITECT Build**, choose the branch, and run it manually.
 6. Inspect the test/build logs and download the artifact if one was produced.
 
-You can also copy `docs/templates/architect-user-build.yml` manually. The workflow is not yet launched or controlled from the ARCHITECT web UI, and it does not automatically receive files from the browser-local workspace. The user must upload the approved project files to their own repository.
+You can also copy `docs/templates/architect-user-build.yml` manually. The dashboard can dispatch this fixed workflow after approved project files have been published to a separate repository branch and the workflow exists on the default branch. It builds the selected default branch. The dashboard polls the run, inspects job summaries, and retrieves limited redacted text logs when available. Artifacts remain downloadable from GitHub.
 
 ## Security and reliability boundaries
 
@@ -42,11 +42,8 @@ You can also copy `docs/templates/architect-user-build.yml` manually. The workfl
 
 ## What is not implemented yet
 
-- No GitHub App installation or repository authorization flow in ARCHITECT.
-- No import/export bridge from ARCHITECT's local workspace to a remote repository.
-- No run creation/status/log polling from the ARCHITECT dashboard.
-- No artifact download/import back into the workspace.
-- No automatic repair loop based on worker logs.
+- No automatic artifact download/import back into the workspace.
+- No automatic repair or auto-apply: the user must explicitly request an AI proposal and approve each proposed file change.
 - No universal sandbox or support for arbitrary project types.
 
 These are separate milestones. Do not describe the product as having cloud builds until the dashboard-to-worker round trip is implemented and tested.

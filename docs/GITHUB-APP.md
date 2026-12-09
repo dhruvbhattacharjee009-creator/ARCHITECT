@@ -58,7 +58,7 @@ The existing GitHub OAuth app remains responsible only for sign-in with `read:us
 
 ## Current limits
 
-- No clone, pull/sync, workflow dispatch, log retrieval, or artifact retrieval yet.
+- No automatic artifact download/import into the workspace yet.
 - The installation cookie lasts seven days and is tied to the signed-in account. Reinstall or disconnect controls are not implemented yet.
 - GitHub App credentials must be configured by the deployment operator before the feature can connect.
 - The feature has not completed a real GitHub App installation and publish round trip until an operator configures the app and tests it on the deployed HTTPS domain.
@@ -84,4 +84,4 @@ deployment secrets, or other repository secrets to the runner.
 The dispatch endpoint uses the selected repository ID and re-checks that it is
 granted to the signed-in user's installation. The status endpoint performs the
 same authorization check before returning the latest matching manual workflow
-run. Build logs open on GitHub; artifact download/import is a later milestone.
+run. Completed runs can return job/step summaries, short-lived artifact metadata, and size-limited, redacted text logs when GitHub exposes them. Users can explicitly send diagnostics to the AI proposal pipeline; proposed changes remain subject to per-file approval. Artifacts can be downloaded from the GitHub Actions run page.
