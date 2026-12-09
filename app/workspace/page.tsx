@@ -23,6 +23,9 @@ export default function WorkspacePage() {
   const [buildBrief, setBuildBrief] = useState("");
   const [generating, setGenerating] = useState(false);
   const [generationMessage, setGenerationMessage] = useState("");
+  const [pipelineTrace, setPipelineTrace] = useState<Array<{ stage: string; task: string; provider: string; model: string; elapsedMs: number }>>([]);
+  const [pipelineUsage, setPipelineUsage] = useState<{ inputTokens: number; outputTokens: number } | null>(null);
+  const [modelStrategy, setModelStrategy] = useState<"multi-model" | "single-model" | null>(null);
   const [proposals, setProposals] = useState<ProposedFileChange[]>([]);
   const [showPreview, setShowPreview] = useState(false);
 
@@ -168,6 +171,9 @@ export default function WorkspacePage() {
     if (!project || buildBrief.trim().length < 12 || generating) return;
     setGenerating(true);
     setGenerationMessage("Requesting structured code from the configured AI provider…");
+    setPipelineTrace([]);
+    setPipelineUsage(null);
+    setModelStrategy(null);
     try {
       const sourceProject = activeFile && !saved
         ? { ...project, files: project.files.map((file) => file.path === selected ? { ...file, content: draft, updatedAt: new Date().toISOString() } : file) }
@@ -181,6 +187,9 @@ export default function WorkspacePage() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Code generation failed.");
+      setPipelineTrace(Array.isArray(payload.modelTrace) ? payload.modelTrace : []);
+      setPipelineUsage(payload.usage ?? null);
+      setModelStrategy(payload.modelStrategy ?? null);
       const staged = payload.changes.map((item: { path: string; content: string; reason?: string }) =>
         createFileChange(sourceProject, item.path, item.content, crypto.randomUUID(), item.reason)
       );
@@ -250,6 +259,18 @@ export default function WorkspacePage() {
           <div className="mb-2 flex items-center justify-between gap-2"><div><div className="text-xs font-semibold tracking-[.12em] text-[#d8d4f0]">BUILD WITH ARCHITECT</div><p className="mt-1 text-[10px] text-[#85899b]">Planning, coding, review and one repair pass run in sequence. Generated files remain proposals until you approve them.</p></div><span className="rounded-full border border-[#39334f] px-2 py-1 text-[9px] text-[#b7aaff]">Approval required</span></div>
           <textarea value={buildBrief} onChange={(event) => setBuildBrief(event.target.value)} placeholder="Example: Build a responsive task manager with project lists, task creation, filters and local persistence…" className="min-h-[82px] w-full rounded-lg border border-[#292b39] bg-[#0b0c12] p-3 text-xs leading-5 text-[#d9d8e5] outline-none focus:border-[#7565db]" />
           <div className="mt-2 flex flex-wrap items-center gap-3"><button onClick={generateCode} disabled={generating || buildBrief.trim().length < 12} className="rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:opacity-40">{generating ? "Running build pipeline…" : "Build with ARCHITECT"}</button><span role="status" className="text-[10px] text-[#a99aff]">{generationMessage}</span></div>
+          {pipelineTrace.length > 0 && <div className="mt-3 rounded-lg border border-[#343047] bg-[#0c0d14] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[10px] font-semibold tracking-[.12em] text-[#d8d4f0]">MODEL EXECUTION TRACE</div>
+              <span className="rounded-full border border-[#514878] px-2 py-1 text-[9px] text-[#b7aaff]">{modelStrategy === "multi-model" ? "Multiple models used" : "Single model used"}</span>
+            </div>
+            <div className="mt-2 space-y-2">{pipelineTrace.map((step, index) => <div key={step.stage + index} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-[#252835] pb-2 last:border-0 last:pb-0">
+              <div><div className="text-[10px] font-medium text-[#e5e2f4]">{step.stage} <span className="text-[#777b8e]">· {step.task}</span></div><div className="text-[9px] text-[#9295a8]">{step.provider} / {step.model}</div></div>
+              <div className="text-[9px] tabular-nums text-[#9295a8]">{(step.elapsedMs / 1000).toFixed(1)}s</div>
+            </div>)}</div>
+            {pipelineUsage && <p className="mt-2 text-[9px] text-[#9295a8]">Reported tokens: {pipelineUsage.inputTokens.toLocaleString()} input · {pipelineUsage.outputTokens.toLocaleString()} output.</p>}
+            {modelStrategy !== "multi-model" && <p className="mt-2 text-[9px] leading-4 text-[#d5b979]">All stages used the same model. Configure task-specific model overrides in server environment settings to use different models.</p>}
+          </div>}
           {proposals.length > 0 && <div className="mt-4 space-y-3">{proposals.map((change) => <div key={change.id} className="overflow-hidden rounded-lg border border-[#343047]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343047] px-3 py-2"><div className="min-w-0"><div className="truncate text-[10px] font-semibold text-[#d8d4f0]">{change.path}</div><div className="text-[9px] text-[#85899b]">{change.reason || "AI-proposed file change"} · {getFileChangeState(project, change)}</div></div><div className="flex gap-2"><button onClick={() => approveGenerated(change)} disabled={getFileChangeState(project, change) !== "pending"} className="rounded-md bg-[#65d6c6] px-3 py-1.5 text-[10px] font-semibold text-[#071412] disabled:opacity-40">Approve</button><button onClick={() => rejectGenerated(change)} className="rounded-md border border-[#51404a] px-3 py-1.5 text-[10px] text-[#e4a6b4]">Reject</button></div></div>
             <div className="max-h-44 overflow-auto p-2 font-mono text-[10px] leading-5">{buildChangePreview(change.baseContent, change.proposedContent).map((line, index) => <div key={index} className={line.kind === "add" ? "whitespace-pre-wrap bg-[#17332e] px-2 text-[#8de0c9]" : line.kind === "remove" ? "whitespace-pre-wrap bg-[#3a202b] px-2 text-[#f0a6b6]" : "whitespace-pre-wrap px-2 text-[#8d91a1]"}>{line.kind === "add" ? "+ " : line.kind === "remove" ? "− " : "  "}{line.text || " "}</div>)}</div>

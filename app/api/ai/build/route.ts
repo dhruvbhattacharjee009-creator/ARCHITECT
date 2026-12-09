@@ -9,6 +9,8 @@ import { parseBuildChanges, parseBuildReview, serializeBuildChanges, type BuildF
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type PipelineStep = { stage: string; task: TaskKind; provider: string; model: string; elapsedMs: number; usage?: ModelResponse["usage"] };
+
 export async function POST(request: Request) {
   const user = readSessionCookie(cookies().get(sessionCookieName)?.value);
   if (!user) return NextResponse.json({ error: "Sign in with GitHub before starting an AI build." }, { status: 401 });
@@ -44,9 +46,22 @@ export async function POST(request: Request) {
 
   const context = JSON.stringify(files);
   const stages: string[] = [];
+  const modelTrace: PipelineStep[] = [];
+  async function runStage(stage: string, modelRequest: ModelRequest) {
+    const started = Date.now();
+    const result = await routeModelRequest(modelRequest);
+    modelTrace.push({ stage, task: modelRequest.task, provider: result.provider, model: result.model, elapsedMs: Math.max(0, Date.now() - started), usage: result.usage });
+    return result;
+  }
+  function usageTotals() {
+    return modelTrace.reduce((total, step) => ({
+      inputTokens: total.inputTokens + (step.usage?.inputTokens ?? 0),
+      outputTokens: total.outputTokens + (step.usage?.outputTokens ?? 0)
+    }), { inputTokens: 0, outputTokens: 0 });
+  }
   try {
     stages.push("planning");
-    const plan = await routeModelRequest({
+    const plan = await runStage("planning", {
       task: "architecture",
       system: "You are ARCHITECT's planning stage. Produce a concise, concrete implementation plan. Do not write code, claim tests ran, or invent project capabilities.",
       prompt: "PROJECT REQUEST:\n" + input.brief + "\n\nCURRENT FILES:\n" + context + "\n\nReturn a concise plan with requirements, files to change, risks, and acceptance checks.",
@@ -54,7 +69,7 @@ export async function POST(request: Request) {
     });
 
     stages.push("coding");
-    const coding = await routeModelRequest({
+    const coding = await runStage("coding", {
       task: "coding",
       system: [
         "You are ARCHITECT's coding stage.",
@@ -70,7 +85,7 @@ export async function POST(request: Request) {
     let changes = parseBuildChanges(coding.text);
 
     stages.push("review");
-    let reviewResponse = await routeModelRequest({
+    let reviewResponse = await runStage("review", {
       task: "review",
       system: "You are ARCHITECT's strict code reviewer. Review proposed complete files for correctness, security, consistency and whether they satisfy the request. Return ONLY JSON: {\"approved\":true|false,\"issues\":[\"specific issue\"]}. Fail closed: approve only when no material issue remains. You cannot claim tests were run.",
       prompt: "REQUEST:\n" + input.brief + "\n\nPLAN:\n" + plan.text + "\n\nCURRENT FILES:\n" + context + "\n\nPROPOSED CHANGES:\n" + serializeBuildChanges(changes) + "\n\nReview the changes.",
@@ -80,7 +95,7 @@ export async function POST(request: Request) {
 
     if (!review.approved) {
       stages.push("repair");
-      const repaired = await routeModelRequest({
+      const repaired = await runStage("repair", {
         task: "debugging",
         system: "You are ARCHITECT's repair stage. Fix every reviewer issue and return ONLY the complete JSON changes object with 1–8 files. Preserve safe paths. Do not claim tests were run.",
         prompt: "REQUEST:\n" + input.brief + "\n\nCURRENT FILES:\n" + context + "\n\nPREVIOUS PROPOSAL:\n" + serializeBuildChanges(changes) + "\n\nREVIEW ISSUES:\n" + review.issues.join("\n") + "\n\nReturn corrected complete files.",
@@ -88,7 +103,7 @@ export async function POST(request: Request) {
       });
       changes = parseBuildChanges(repaired.text);
       stages.push("final-review");
-      reviewResponse = await routeModelRequest({
+      reviewResponse = await runStage("final-review", {
         task: "review",
         system: "You are ARCHITECT's final strict code reviewer. Return ONLY JSON: {\"approved\":true|false,\"issues\":[\"specific issue\"]}. Approve only if no material issue remains.",
         prompt: "REQUEST:\n" + input.brief + "\n\nCURRENT FILES:\n" + context + "\n\nREPAIRED PROPOSAL:\n" + serializeBuildChanges(changes) + "\n\nCheck whether the previous issues are fixed and whether any material issue remains.",
@@ -102,8 +117,8 @@ export async function POST(request: Request) {
         error: "The reviewer found unresolved issues. No changes were released for approval.",
         issues: review.issues,
         stages,
-        model: coding.model,
-        provider: coding.provider
+        modelTrace,
+        usage: usageTotals()
       }, { status: 422, headers: { "Cache-Control": "no-store" } });
     }
 
@@ -112,9 +127,9 @@ export async function POST(request: Request) {
       plan: plan.text,
       review: { approved: true, issues: review.issues },
       stages,
-      model: coding.model,
-      provider: coding.provider,
-      usage: { planning: plan.usage, coding: coding.usage, review: reviewResponse.usage }
+      modelTrace,
+      modelStrategy: new Set(modelTrace.map((step) => step.model)).size > 1 ? "multi-model" : "single-model",
+      usage: usageTotals()
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "AI build pipeline failed.";
@@ -122,6 +137,6 @@ export async function POST(request: Request) {
       : message.includes("rate limit") ? 429
       : message.includes("exceeds") ? 413
       : 502;
-    return NextResponse.json({ error: message, stages }, { status, headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ error: message, stages, modelTrace, usage: usageTotals() }, { status, headers: { "Cache-Control": "no-store" } });
   }
 }
