@@ -1,0 +1,114 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { ArrowDownToLine, ArrowLeft, Check, FilePlus2, Folder, FolderOpen, Save, Terminal as TerminalIcon, X } from "lucide-react";
+import { createProject, loadProject, saveProject, type WorkspaceProject } from "@/lib/workspace/storage";
+
+export default function WorkspacePage() {
+  const [project, setProject] = useState<WorkspaceProject | null>(null);
+  const [selected, setSelected] = useState("");
+  const [draft, setDraft] = useState("");
+  const [newPath, setNewPath] = useState("");
+  const [showNew, setShowNew] = useState(false);
+  const [terminalInput, setTerminalInput] = useState("");
+  const [terminalLines, setTerminalLines] = useState<string[]>(["ARCHITECT local workspace", "Type help to see available read-only commands."]);
+  const [saved, setSaved] = useState(true);
+
+  useEffect(() => {
+    let current = loadProject();
+    if (!current) current = createProject("My first project");
+    setProject(current);
+    setSelected(current.files[0]?.path ?? "");
+  }, []);
+
+  const activeFile = useMemo(() => project?.files.find((file) => file.path === selected) ?? null, [project, selected]);
+
+  useEffect(() => {
+    setDraft(activeFile?.content ?? "");
+    setSaved(true);
+  }, [activeFile?.path]);
+
+  function persist(next: WorkspaceProject) {
+    saveProject(next);
+    setProject(next);
+  }
+
+  function saveCurrent() {
+    if (!project || !activeFile) return;
+    const next = { ...project, files: project.files.map((file) => file.path === selected ? { ...file, content: draft, updatedAt: new Date().toISOString() } : file) };
+    persist(next);
+    setSaved(true);
+  }
+
+  function addFile() {
+    if (!project || !newPath.trim()) return;
+    const path = newPath.trim().replace(/^\/+/, "");
+    if (project.files.some((file) => file.path === path)) {
+      setTerminalLines((lines) => [...lines, "Error: a file with that path already exists."]);
+      return;
+    }
+    const next = { ...project, files: [...project.files, { path, content: "", updatedAt: new Date().toISOString() }] };
+    persist(next);
+    setSelected(path);
+    setNewPath("");
+    setShowNew(false);
+  }
+
+  function runLocalCommand() {
+    const command = terminalInput.trim();
+    if (!command) return;
+    const parts = command.split(" ");
+    let output = "";
+    if (parts[0] === "help") output = "Commands: help, ls, cat <path>, clear";
+    else if (parts[0] === "ls") output = project?.files.map((file) => file.path).join("\n") || "(empty)";
+    else if (parts[0] === "cat") {
+      const file = project?.files.find((item) => item.path === parts.slice(1).join(" "));
+      output = file ? file.content : "File not found. Use ls to list files.";
+    } else output = "Command not supported. This is a safe, in-browser file console, not an operating-system shell.";
+    if (command === "clear") {
+      setTerminalLines([]);
+    } else {
+      setTerminalLines((lines) => [...lines, `$ ${command}`, ...output.split("\n")]);
+    }
+    setTerminalInput("");
+  }
+
+  function downloadCurrent() {
+    if (!activeFile) return;
+    const blob = new Blob([draft], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = activeFile.path.split("/").pop() || "file.txt";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  if (!project) return <main className="min-h-screen bg-[#0b0c12] p-8 text-[#e9e8f2]">Opening workspace…</main>;
+
+  return <main className="min-h-screen bg-[#0b0c12] text-[#e9e8f2]">
+    <header className="flex h-16 items-center justify-between border-b border-[#252835] px-4 md:px-7">
+      <div className="flex items-center gap-3"><a href="/" className="rounded-lg p-2 text-[#a99aff] hover:bg-[#1b1c29]" aria-label="Back to dashboard"><ArrowLeft size={18}/></a><div><div className="text-xs font-semibold tracking-[.16em]">ARCHITECT <span className="text-[#626779]">/ WORKSPACE</span></div><div className="mt-0.5 text-[11px] text-[#8d91a1]">{project.name}</div></div></div>
+      <div className="flex items-center gap-2 text-[10px] text-[#8d91a1]"><span className="h-2 w-2 rounded-full bg-[#65d6c6]"/> Saved locally in this browser</div>
+    </header>
+    <div className="grid min-h-[calc(100vh-64px)] grid-cols-1 md:grid-cols-[230px_minmax(0,1fr)]">
+      <aside className="border-b border-[#252835] bg-[#0e1018] p-4 md:border-b-0 md:border-r">
+        <div className="mb-3 flex items-center justify-between"><div className="text-[10px] font-semibold tracking-[.16em] text-[#85899b]">PROJECT FILES</div><button onClick={() => setShowNew(true)} className="rounded-md p-1.5 text-[#a99aff] hover:bg-[#211e35]" aria-label="Add file"><FilePlus2 size={16}/></button></div>
+        <div className="mb-3 flex items-center gap-2 text-xs text-[#d7d5e2]"><FolderOpen size={15} className="text-[#a99aff]"/>{project.name}</div>
+        <div className="space-y-1">{project.files.map((file) => <button key={file.path} onClick={() => { if (!saved && !window.confirm("Discard unsaved edits?")) return; setSelected(file.path); }} className={`flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs ${selected === file.path ? "bg-[#211e35] text-white" : "text-[#969aab] hover:bg-[#191b25]"}`}><span className="text-[#8b7cff]">{"</>"}</span><span className="truncate">{file.path}</span></button>)}</div>
+        <div className="mt-6 rounded-lg border border-[#292b39] bg-[#12141d] p-3 text-[10px] leading-relaxed text-[#85899b]"><Folder size={14} className="mb-2 text-[#a99aff]"/>This milestone stores files in browser storage. Cloud sync, Git operations, and real shell execution are not connected yet.</div>
+      </aside>
+      <section className="flex min-w-0 flex-col">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#252835] px-4 py-3"><div className="flex items-center gap-2 text-xs text-[#b9bbca]">{activeFile?.path ?? "No file selected"}{!saved && <span className="text-[#e6b86c]">• Unsaved</span>}</div><div className="flex gap-2"><button onClick={downloadCurrent} disabled={!activeFile} className="flex items-center gap-1.5 rounded-md border border-[#343047] px-3 py-2 text-[10px] text-[#c7c3df] disabled:opacity-40"><ArrowDownToLine size={13}/> Download</button><button onClick={saveCurrent} disabled={!activeFile || saved} className="flex items-center gap-1.5 rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:opacity-40"><Save size={13}/> Save</button></div></div>
+        <div className="min-h-[340px] flex-1 p-3 md:p-5"><textarea aria-label="File editor" spellCheck={false} value={draft} onChange={(event) => { setDraft(event.target.value); setSaved(false); }} className="h-full min-h-[320px] w-full resize-y rounded-lg border border-[#252835] bg-[#0e1018] p-4 font-mono text-xs leading-6 text-[#d9d8e5] outline-none focus:border-[#7565db]" /></div>
+        <div className="border-t border-[#252835] bg-[#0e1018]">
+          <div className="flex items-center gap-2 border-b border-[#252835] px-4 py-2 text-[10px] font-semibold tracking-[.12em] text-[#969aab]"><TerminalIcon size={14}/> LOCAL FILE CONSOLE <span className="font-normal tracking-normal text-[#626779]">· not an OS shell</span></div>
+          <div className="max-h-36 overflow-auto px-4 py-3 font-mono text-[10px] leading-5 text-[#aeb1c0]">{terminalLines.map((line, index) => <div key={index} className="whitespace-pre-wrap">{line}</div>)}</div>
+          <form onSubmit={(event) => { event.preventDefault(); runLocalCommand(); }} className="flex gap-2 border-t border-[#252835] p-3"><span className="pt-2 font-mono text-xs text-[#8b7cff]">$</span><input value={terminalInput} onChange={(event) => setTerminalInput(event.target.value)} placeholder="help, ls, or cat README.md" className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[#626779]"/><button className="rounded-md border border-[#343047] px-3 py-1.5 text-[10px] text-[#c7c3df]">Run</button></form>
+        </div>
+      </section>
+    </div>
+    {showNew && <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4"><div className="w-full max-w-sm rounded-xl border border-[#343047] bg-[#12141d] p-5"><div className="mb-3 flex items-center justify-between text-sm font-semibold">Create file<button onClick={() => setShowNew(false)} aria-label="Close"><X size={16}/></button></div><input value={newPath} onChange={(event) => setNewPath(event.target.value)} placeholder="src/components/App.tsx" className="w-full rounded-lg border border-[#343047] bg-[#090a0f] p-3 text-xs outline-none focus:border-[#8b7cff]"/><div className="mt-4 flex justify-end gap-2"><button onClick={() => setShowNew(false)} className="px-3 py-2 text-xs text-[#969aab]">Cancel</button><button onClick={addFile} className="rounded-md bg-[#8b7cff] px-3 py-2 text-xs font-semibold text-[#100e1a]">Add file</button></div></div></div>}
+    <div className="sr-only" aria-live="polite">{saved ? "All changes saved" : "Unsaved changes"}</div>
+  </main>;
+}
