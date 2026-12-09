@@ -4,30 +4,67 @@
 
 The core product must not require paid API keys, subscriptions, or paid inference. A user must never be silently switched to a paid model. If no eligible free model is available, queue the task, offer a smaller task, or explain the quota state.
 
-## Candidate model families
+## First hosted provider: Cloudflare Workers AI
 
-- Google Gemma: planning support, UI reasoning, review, documentation.
-- Qwen Coder: code generation, debugging, test generation.
-- DeepSeek: architecture reasoning, code tasks, review.
-- Gemini API free tier: general orchestration tasks where the specific model is eligible for free access.
+ARCHITECT supports Cloudflare Workers AI through its OpenAI-compatible Chat Completions endpoint:
 
-These are candidate families, not active integrations. Before enabling a provider, verify:
-1. Current model ID and endpoint.
-2. Whether API inference is actually free in the target region/account.
-3. RPM, daily/monthly quota, context and output limits.
-4. Commercial-use and redistribution terms for the model and host.
-5. Data retention, training-use and privacy terms.
-6. Tool-calling / structured-output behavior required by the agent.
+`https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1/chat/completions`
+
+Select it explicitly with `ARCHITECT_AI_PROVIDER_TYPE=cloudflare-workers-ai`. Store all credentials only as server-side environment variables:
+
+- `ARCHITECT_AI_GENERATION_ENABLED=true`
+- `ARCHITECT_AI_PROVIDER_TYPE=cloudflare-workers-ai`
+- `CLOUDFLARE_ACCOUNT_ID`
+- `CLOUDFLARE_API_TOKEN`
+- `ARCHITECT_AI_MODEL` (defaults to `@cf/zai-org/glm-4.7-flash`)
+- `ARCHITECT_AI_ALLOWED_GITHUB_IDS` (comma-separated numeric GitHub user IDs)
+
+The API token must have Cloudflare Workers AI permissions. Never put it in browser code, GitHub commits, project files, or chat.
+
+### Starter model candidates
+
+| Model ID | Suggested use | Free-plan note |
+|---|---|---|
+| `@cf/zai-org/glm-4.7-flash` | Default coding and general tasks | Listed by Cloudflare as available on Workers Free |
+| `@cf/google/gemma-4-26b-a4b-it` | Alternative planning, review and general tasks | Listed by Cloudflare as available on Workers Free |
+
+These are candidates, not guarantees of uptime, capacity or output quality. The free allocation is 10,000 Neurons per day, not a fixed number of messages. Some larger models require paid billing. ARCHITECT must not select paid-only models automatically. Monitor neuron usage and stop when the free allocation is exhausted.
+
+Official references:
+- REST API: https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/
+- Model catalog: https://developers.cloudflare.com/workers-ai/models/
+- Pricing and free allocation: https://developers.cloudflare.com/workers-ai/platform/pricing/
+- Model eligibility changes: https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/
+
+### Task-specific model routing
+
+Optional server-side overrides:
+- `ARCHITECT_AI_MODEL_PLANNING`
+- `ARCHITECT_AI_MODEL_ARCHITECTURE`
+- `ARCHITECT_AI_MODEL_UI`
+- `ARCHITECT_AI_MODEL_CODING`
+- `ARCHITECT_AI_MODEL_DEBUGGING`
+- `ARCHITECT_AI_MODEL_REVIEW`
+- `ARCHITECT_AI_MODEL_TESTING`
+- `ARCHITECT_AI_MODEL_DOCUMENTATION`
+
+An unset override uses `ARCHITECT_AI_MODEL`. This is model selection within one configured provider/account, not simultaneous independent agents. Use only models currently available and eligible for the account's intended free plan.
+
+## Other provider candidates
+
+- Gemma, Qwen and DeepSeek model families can be evaluated when a legitimate hosted endpoint or eligible inference provider is available.
+- GitHub Models is not treated as a live inference provider; its former playground/API was retired.
+- Hugging Face hosted inference is not assumed free. Open model weights do not imply free hosted API usage.
+
+Before enabling another provider, verify its endpoint, free quota, rate limits, model terms, privacy/data retention and structured-output support.
 
 ## Routing policy
 
 1. Classify each task.
-2. Filter to verified, enabled, free candidates.
-3. Rank by task capability, availability, latency and remaining quota.
-4. Retry only transient failures, with bounded backoff.
-5. Never route to a paid endpoint as a fallback.
-6. Record provider, model, latency, quota response and token usage without logging secrets.
-7. When all free providers are unavailable, pause safely and tell the user.
+2. Use the explicitly configured task-specific model, or the configured default.
+3. Never route to a paid endpoint as a fallback.
+4. Record provider, model, latency, quota response and token usage without logging secrets.
+5. When free allowance or provider capacity is exhausted, pause safely and tell the user.
 
 ## Role mapping
 
@@ -42,28 +79,20 @@ These are candidate families, not active integrations. Before enabling a provide
 | Reviewer | Security, correctness and maintainability |
 | Learning guide | Clear explanations and guided walkthroughs |
 
-Agents are workflow roles. They do not imply one dedicated model per agent or simultaneous model calls.
+Agents are workflow roles. They do not imply one dedicated model per role or simultaneous model calls.
 
 ## Important constraints
 
-Free inference is quota-limited and can be withdrawn or changed by providers. Open model weights do not mean hosted inference is free. No provider key belongs in browser code or a public repository. Provider credentials, if used by the project owner, must be stored as server-side environment secrets.
-
+Free inference is quota-limited and can be withdrawn or changed by providers. No provider key belongs in browser code or a public repository. Provider credentials must be stored as server-side environment secrets.
 
 ## AI inference access gate
 
-AI generation endpoints require all of the following:
-- A valid signed-in GitHub session.
-- A complete HTTPS OpenAI-compatible provider configuration.
-- `ARCHITECT_AI_GENERATION_ENABLED=true`.
-- The signed-in account's numeric GitHub user ID present in `ARCHITECT_AI_ALLOWED_GITHUB_IDS` (comma-separated).
+AI generation endpoints require a valid signed-in GitHub session, a complete HTTPS provider configuration, `ARCHITECT_AI_GENERATION_ENABLED=true`, and the signed-in account's numeric GitHub user ID in `ARCHITECT_AI_ALLOWED_GITHUB_IDS`.
 
-The allowlist is deny-by-default and prevents an accidentally public deployment from exposing an inference endpoint to every signed-in visitor. It is an access gate, not a distributed rate limiter or usage budget. Before enabling generation for multiple users, deploy a durable shared rate limiter, per-user quotas, cost/usage ceilings and abuse monitoring. Do not treat a process-local counter as a cloud-wide quota.
+The allowlist is deny-by-default. It is an access gate, not a distributed rate limiter or usage budget. Before enabling generation for multiple users, deploy a durable shared rate limiter, per-user quotas, usage ceilings and abuse monitoring.
 
-The workspace displays provider and allowlist readiness without exposing credentials or allowlisted IDs. Provider status is configuration status only; it does not prove that the provider key works or that a selected model currently has free capacity.
-
+The workspace displays provider and allowlist readiness without exposing credentials or allowlisted IDs. Provider status is configuration status only; it does not prove that credentials work or that a model has free capacity.
 
 ## Live connection verification
 
-The workspace includes a user-triggered `POST /api/ai/test` check. It requires a valid GitHub session and an explicitly allowlisted numeric GitHub user ID, then sends a short fixed prompt (no project files) with a small output-token ceiling to the configured model. It reports the provider/model response and usage metadata without exposing the credential. This request consumes provider quota, so it is never run automatically. A successful test confirms that one short request worked at that moment; it does not guarantee future capacity or a free quota.
-
-For an OpenRouter setup, use its OpenAI-compatible API base URL and an exact model ID that currently has the `:free` suffix. Free endpoints can be rate-limited or unavailable. Do not configure a paid model as a fallback. Other providers must be checked against their current account-specific free-tier rules before the deployment owner enables them.
+The workspace includes a user-triggered `POST /api/ai/test` check. It requires a valid GitHub session and allowlisted numeric GitHub user ID, then sends a short fixed prompt (no project files) with a small output-token ceiling. It reports provider/model and usage metadata without exposing credentials. It is never run automatically. A successful test confirms one short request worked at that moment; it does not guarantee future capacity or a free quota.

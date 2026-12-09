@@ -1,5 +1,5 @@
 import type { ModelRequest, ModelResponse } from "./types";
-import { getProviderConfig } from "./provider-config";
+import type { ProviderConfig } from "./provider-config";
 
 type ChatCompletionPayload = {
   choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }>;
@@ -7,19 +7,13 @@ type ChatCompletionPayload = {
   usage?: { prompt_tokens?: number; completion_tokens?: number };
 };
 
-export async function generateWithConfiguredProvider(request: ModelRequest): Promise<ModelResponse> {
-  const config = getProviderConfig();
-  if (!config) throw new Error("AI provider is not configured.");
-
+export async function generateWithConfiguredProvider(request: ModelRequest, config: ProviderConfig): Promise<ModelResponse> {
   const endpoint = `${config.baseUrl}/chat/completions`;
   let response: Response;
   try {
     response = await fetch(endpoint, {
       method: "POST",
-      headers: {
-        "Authorization": `Bearer ${config.apiKey}`,
-        "Content-Type": "application/json"
-      },
+      headers: { "Authorization": `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: config.model,
         messages: [
@@ -39,7 +33,7 @@ export async function generateWithConfiguredProvider(request: ModelRequest): Pro
   if (response.status === 429) throw new Error("The AI provider rate limit or free quota has been reached.");
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      throw new Error("The AI provider rejected the server-side credentials or access.");
+      throw new Error("The AI provider rejected the server-side credentials or access. Check account permissions, model eligibility and billing requirements.");
     }
     throw new Error(`The AI provider returned HTTP ${response.status}.`);
   }
@@ -52,21 +46,15 @@ export async function generateWithConfiguredProvider(request: ModelRequest): Pro
   }
 
   const raw = payload.choices?.[0]?.message?.content;
-  const text = typeof raw === "string"
-    ? raw.trim()
-    : Array.isArray(raw)
-      ? raw.map((part) => part.text ?? "").join("").trim()
-      : "";
-
+  const text = typeof raw === "string" ? raw.trim()
+    : Array.isArray(raw) ? raw.map((part) => part.text ?? "").join("").trim()
+    : "";
   if (!text) throw new Error("The AI provider returned no generated text.");
 
   return {
     text,
     model: payload.model || config.model,
     provider: config.provider,
-    usage: {
-      inputTokens: payload.usage?.prompt_tokens,
-      outputTokens: payload.usage?.completion_tokens
-    }
+    usage: { inputTokens: payload.usage?.prompt_tokens, outputTokens: payload.usage?.completion_tokens }
   };
 }

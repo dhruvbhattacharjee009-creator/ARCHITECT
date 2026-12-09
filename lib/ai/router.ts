@@ -9,11 +9,9 @@ export class NoFreeModelAvailableError extends Error {
   }
 }
 
-/**
- * Calls only the provider explicitly configured by the server owner.
- * No hidden fallback, browser-side key, or simulated model response is used.
- */
+/** Routes each task to its configured model, falling back only to the configured default. */
 export async function routeModelRequest(request: ModelRequest): Promise<ModelResponse> {
-  if (!getProviderConfig()) throw new NoFreeModelAvailableError();
-  return generateWithConfiguredProvider(request);
+  const config = getProviderConfig(request.task);
+  if (!config) throw new NoFreeModelAvailableError();
+  return generateWithConfiguredProvider(request, config);
 }
