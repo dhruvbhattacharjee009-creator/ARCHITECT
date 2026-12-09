@@ -47,3 +47,16 @@ Agents are workflow roles. They do not imply one dedicated model per agent or si
 ## Important constraints
 
 Free inference is quota-limited and can be withdrawn or changed by providers. Open model weights do not mean hosted inference is free. No provider key belongs in browser code or a public repository. Provider credentials, if used by the project owner, must be stored as server-side environment secrets.
+
+
+## AI inference access gate
+
+AI generation endpoints require all of the following:
+- A valid signed-in GitHub session.
+- A complete HTTPS OpenAI-compatible provider configuration.
+- `ARCHITECT_AI_GENERATION_ENABLED=true`.
+- The signed-in account's numeric GitHub user ID present in `ARCHITECT_AI_ALLOWED_GITHUB_IDS` (comma-separated).
+
+The allowlist is deny-by-default and prevents an accidentally public deployment from exposing an inference endpoint to every signed-in visitor. It is an access gate, not a distributed rate limiter or usage budget. Before enabling generation for multiple users, deploy a durable shared rate limiter, per-user quotas, cost/usage ceilings and abuse monitoring. Do not treat a process-local counter as a cloud-wide quota.
+
+The workspace displays provider and allowlist readiness without exposing credentials or allowlisted IDs. Provider status is configuration status only; it does not prove that the provider key works or that a selected model currently has free capacity.
