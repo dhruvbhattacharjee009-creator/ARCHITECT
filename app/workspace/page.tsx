@@ -7,7 +7,7 @@ import AuthControl from "@/components/auth-control";
 import SandboxPreview from "@/components/sandbox-preview";
 import ProviderReadiness from "@/components/provider-readiness";
 import { applyFileChange, buildChangePreview, createFileChange, getFileChangeState, rejectFileChange, type ProposedFileChange } from "@/lib/workspace/change-sets";
-import { createWorkspaceZip } from "@/lib/workspace/zip";
+import { createBuildReadyWorkspaceZip } from "@/lib/workspace/zip";
 
 export default function WorkspacePage() {
   const [project, setProject] = useState<WorkspaceProject | null>(null);
@@ -113,7 +113,7 @@ export default function WorkspacePage() {
       const current = activeFile && !saved
         ? { ...project, files: project.files.map((file) => file.path === selected ? { ...file, content: draft, updatedAt: new Date().toISOString() } : file) }
         : project;
-      const bytes = createWorkspaceZip(current.files);
+      const bytes = createBuildReadyWorkspaceZip(current.files);
       const blobBuffer = new ArrayBuffer(bytes.byteLength);
       new Uint8Array(blobBuffer).set(bytes);
       const blob = new Blob([blobBuffer], { type: "application/zip" });
@@ -123,7 +123,7 @@ export default function WorkspacePage() {
       anchor.download = `${current.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "architect-project"}.zip`;
       anchor.click();
       URL.revokeObjectURL(url);
-      setBackupMessage(`Project ZIP exported with ${current.files.length} file(s). Add them to your own GitHub repository to run the build worker.`);
+      setBackupMessage(`Build-ready ZIP exported with ${current.files.length} project file(s), a GitHub Actions workflow, and setup guide. Upload its contents to your repository, then manually run ARCHITECT Build in the Actions tab.`);
     } catch (error) {
       setBackupMessage(error instanceof Error ? error.message : "Could not create project ZIP.");
     }
@@ -214,7 +214,7 @@ export default function WorkspacePage() {
   return <main className="min-h-screen bg-[#0b0c12] text-[#e9e8f2]">
     <header className="flex h-16 items-center justify-between border-b border-[#252835] px-4 md:px-7">
       <div className="flex items-center gap-3"><a href="/" className="rounded-lg p-2 text-[#a99aff] hover:bg-[#1b1c29]" aria-label="Back to dashboard"><ArrowLeft size={18}/></a><div><div className="text-xs font-semibold tracking-[.16em]">ARCHITECT <span className="text-[#626779]">/ WORKSPACE</span></div><div className="mt-0.5 text-[11px] text-[#8d91a1]">{project.name}</div></div></div>
-      <div className="flex items-center gap-2 text-[10px] text-[#8d91a1]"><span className="hidden sm:flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#65d6c6]"/> Saved locally</span><button onClick={exportProjectZip} className="rounded-md border border-[#514878] px-2.5 py-2 text-[10px] text-[#c7c3df]">Export ZIP</button><button onClick={exportProject} className="rounded-md border border-[#343047] px-2.5 py-2 text-[10px] text-[#c7c3df]">Backup</button><label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-[#343047] px-2.5 py-2 text-[10px] text-[#c7c3df]"><Upload size={12}/> Restore<input type="file" accept=".json,application/json" onChange={importProject} className="hidden"/></label><AuthControl/></div>
+      <div className="flex items-center gap-2 text-[10px] text-[#8d91a1]"><span className="hidden sm:flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#65d6c6]"/> Saved locally</span><button onClick={exportProjectZip} className="rounded-md border border-[#514878] px-2.5 py-2 text-[10px] text-[#c7c3df]">Export Build ZIP</button><button onClick={exportProject} className="rounded-md border border-[#343047] px-2.5 py-2 text-[10px] text-[#c7c3df]">Backup</button><label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-[#343047] px-2.5 py-2 text-[10px] text-[#c7c3df]"><Upload size={12}/> Restore<input type="file" accept=".json,application/json" onChange={importProject} className="hidden"/></label><AuthControl/></div>
     </header>
     <div className="grid min-h-[calc(100vh-64px)] grid-cols-1 md:grid-cols-[230px_minmax(0,1fr)]">
       <aside className="border-b border-[#252835] bg-[#0e1018] p-4 md:border-b-0 md:border-r">
