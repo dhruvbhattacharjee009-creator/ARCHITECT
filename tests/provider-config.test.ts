@@ -58,7 +58,8 @@ test("provider status exposes public metadata but never the API key", () => {
       configured: true,
       provider: "Test provider",
       model: "test-model",
-      protocol: "OpenAI-compatible"
+      protocol: "OpenAI-compatible",
+      accessAllowlistConfigured: false
     });
     assert.equal(JSON.stringify(getPublicProviderStatus()).includes("never-expose-this"), false);
   });
