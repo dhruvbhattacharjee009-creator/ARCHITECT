@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createProject } from "@/lib/workspace/storage";
 import { Activity, ArrowDown, ArrowRight, Bot, Braces, Check, ChevronDown, CircleHelp, Command, Cpu, FileCode2, FolderGit2, GitBranch, Github, LayoutDashboard, Menu, MessageSquare, PanelLeftClose, Play, Plus, Search, Settings2, ShieldCheck, Sparkles, Terminal, WandSparkles, X } from "lucide-react";
 
 const agents = [
@@ -15,6 +17,7 @@ const tasks = [
   { n: "04", title: "Verify the result", detail: "Run checks, inspect changes and report issues", status: "Queued" }
 ];
 export default function Home() {
+  const router = useRouter();
   const [active, setActive] = useState("Workspace");
   const [brief, setBrief] = useState("");
   const [project, setProject] = useState("New project");
@@ -73,6 +76,6 @@ export default function Home() {
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[#222532] pt-5 text-[10px] text-[#626779]"><span>ARCHITECT · Built for people who build.</span><span>Free-first infrastructure · Human-controlled publishing</span></footer>
       </div>
     </section>
-    {showNew&&<div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" onClick={()=>setShowNew(false)}><div onClick={e=>e.stopPropagation()} className="w-full max-w-md rounded-2xl border border-[#343047] bg-[#11121a] p-5 shadow-2xl"><div className="flex items-center justify-between"><div className="text-sm font-semibold">Create a project</div><button onClick={()=>setShowNew(false)} className="text-[#85899b]"><X size={17}/></button></div><p className="mt-2 text-xs text-[#85899b]">Give your workspace a name. You can describe the build on the next screen.</p><input value={project==="New project"?"":project} onChange={e=>setProject(e.target.value||"New project")} placeholder="e.g. Atlas workspace" className="mt-4 w-full rounded-lg border border-[#343047] bg-[#090a0f] p-3 text-sm outline-none focus:border-[#8b7cff]"/><button onClick={()=>{setShowNew(false);setActive("Workspace")}} className="mt-4 w-full rounded-lg bg-[#8b7cff] py-2.5 text-xs font-semibold text-[#100e1a]">Create workspace</button></div></div>}
+    {showNew&&<div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" onClick={()=>setShowNew(false)}><div onClick={e=>e.stopPropagation()} className="w-full max-w-md rounded-2xl border border-[#343047] bg-[#11121a] p-5 shadow-2xl"><div className="flex items-center justify-between"><div className="text-sm font-semibold">Create a project</div><button onClick={()=>setShowNew(false)} className="text-[#85899b]"><X size={17}/></button></div><p className="mt-2 text-xs text-[#85899b]">Give your workspace a name. You can describe the build on the next screen.</p><input value={project==="New project"?"":project} onChange={e=>setProject(e.target.value||"New project")} placeholder="e.g. Atlas workspace" className="mt-4 w-full rounded-lg border border-[#343047] bg-[#090a0f] p-3 text-sm outline-none focus:border-[#8b7cff]"/><button onClick={()=>{createProject(project);setShowNew(false);router.push("/workspace")}} className="mt-4 w-full rounded-lg bg-[#8b7cff] py-2.5 text-xs font-semibold text-[#100e1a]">Create workspace</button></div></div>}
   </main>;
 }
