@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { readSessionCookie, sessionCookieName } from "@/lib/auth/session";
 import { routeModelRequest } from "@/lib/ai/router";
+import { isAiUserAllowed } from "@/lib/ai/access-control";
 import type { TaskKind } from "@/lib/ai/types";
 
 export const runtime = "nodejs";
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "Sign in with GitHub before requesting AI generation." }, { status: 401 });
   }
+  if (!isAiUserAllowed(user.id)) return NextResponse.json({ error: "AI generation is restricted until the deployment owner adds your GitHub account to the server-side allowlist." }, { status: 403 });
 
   let body: unknown;
   try {
