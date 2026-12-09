@@ -60,3 +60,10 @@ AI generation endpoints require all of the following:
 The allowlist is deny-by-default and prevents an accidentally public deployment from exposing an inference endpoint to every signed-in visitor. It is an access gate, not a distributed rate limiter or usage budget. Before enabling generation for multiple users, deploy a durable shared rate limiter, per-user quotas, cost/usage ceilings and abuse monitoring. Do not treat a process-local counter as a cloud-wide quota.
 
 The workspace displays provider and allowlist readiness without exposing credentials or allowlisted IDs. Provider status is configuration status only; it does not prove that the provider key works or that a selected model currently has free capacity.
+
+
+## Live connection verification
+
+The workspace includes a user-triggered `POST /api/ai/test` check. It requires a valid GitHub session and an explicitly allowlisted numeric GitHub user ID, then sends a short fixed prompt (no project files) with a small output-token ceiling to the configured model. It reports the provider/model response and usage metadata without exposing the credential. This request consumes provider quota, so it is never run automatically. A successful test confirms that one short request worked at that moment; it does not guarantee future capacity or a free quota.
+
+For an OpenRouter setup, use its OpenAI-compatible API base URL and an exact model ID that currently has the `:free` suffix. Free endpoints can be rate-limited or unavailable. Do not configure a paid model as a fallback. Other providers must be checked against their current account-specific free-tier rules before the deployment owner enables them.
