@@ -61,3 +61,12 @@ The existing GitHub OAuth app remains responsible only for sign-in with `read:us
 - The installation cookie lasts seven days and is tied to the signed-in account. Reinstall or disconnect controls are not implemented yet.
 - GitHub App credentials must be configured by the deployment operator before the feature can connect.
 - The feature has not completed a real GitHub App installation and publish round trip until an operator configures the app and tests it on the deployed HTTPS domain.
+
+
+## Loading a repository into the workspace
+
+The workspace can load the selected repository's default branch through `POST /api/github/import`. The server checks the signed-in user and installation cookie, confirms that the repository is granted to the installation, and reads the Git tree and blobs using a short-lived installation token.
+
+The import is all-or-nothing and rejects truncated trees, unsafe paths, more than 300 files, files over 1 MB, total content over 5 MB, binary files and invalid UTF-8. The browser asks before replacing the current local workspace.
+
+This is a controlled import/export handoff, not automatic bidirectional sync. Browser-local edits are not uploaded until the user explicitly publishes them. For a cross-device handoff, publish a branch, review and merge its pull request, then load the repository from the other device.
