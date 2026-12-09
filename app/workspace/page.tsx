@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownToLine, ArrowLeft, Check, FilePlus2, Folder, FolderOpen, Save, Terminal as TerminalIcon, X } from "lucide-react";
-import { createProject, loadProject, saveProject, type WorkspaceProject } from "@/lib/workspace/storage";
+import { ArrowDownToLine, ArrowLeft, FilePlus2, Folder, FolderOpen, Save, Terminal as TerminalIcon, Upload, X } from "lucide-react";
+import { createProject, createProjectBackup, loadProject, parseProjectBackup, saveProject, type WorkspaceProject } from "@/lib/workspace/storage";
 import AuthControl from "@/components/auth-control";
 
 export default function WorkspacePage() {
@@ -13,7 +13,7 @@ export default function WorkspacePage() {
   const [showNew, setShowNew] = useState(false);
   const [terminalInput, setTerminalInput] = useState("");
   const [terminalLines, setTerminalLines] = useState<string[]>(["ARCHITECT local workspace", "Type help to see available read-only commands."]);
-  const [saved, setSaved] = useState(true);
+  const [saved, setSaved] = useState(true);\n  const [backupMessage, setBackupMessage] = useState("");
 
   useEffect(() => {
     let current = loadProject();
@@ -74,7 +74,7 @@ export default function WorkspacePage() {
     setTerminalInput("");
   }
 
-  function downloadCurrent() {
+  function exportProject() {\n    if (!project) return;\n    const current = activeFile && !saved ? { ...project, files: project.files.map((file) => file.path === selected ? { ...file, content: draft, updatedAt: new Date().toISOString() } : file) } : project;\n    try {\n      const backup = createProjectBackup(current);\n      saveProject(current);\n      setProject(current);\n      setSaved(true);\n      const blob = new Blob([backup], { type: "application/json;charset=utf-8" });\n      const url = URL.createObjectURL(blob);\n      const anchor = document.createElement("a");\n      anchor.href = url;\n      anchor.download = `${current.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "architect-project"}.architect.json`;\n      anchor.click();\n      URL.revokeObjectURL(url);\n      setBackupMessage("Project backup exported.");\n    } catch (error) { setBackupMessage(error instanceof Error ? error.message : "Could not export this project."); }\n  }\n\n  async function importProject(event: React.ChangeEvent<HTMLInputElement>) {\n    const file = event.target.files?.[0];\n    if (!file) return;\n    try {\n      if (file.size > 6 * 1024 * 1024) throw new Error("Backup file is larger than 6 MB.");\n      const imported = parseProjectBackup(await file.text());\n      if (!window.confirm(`Replace the current workspace with "${imported.name}"? Export a backup first if you want to keep the current project.`)) return;\n      persist(imported);\n      setSelected(imported.files[0]?.path ?? "");\n      setSaved(true);\n      setBackupMessage(`Imported ${imported.files.length} files from ${file.name}.`);\n    } catch (error) { setBackupMessage(error instanceof Error ? error.message : "Could not import this backup."); }\n    finally { event.target.value = ""; }\n  }\n\n  function downloadCurrent() {
     if (!activeFile) return;
     const blob = new Blob([draft], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -90,7 +90,7 @@ export default function WorkspacePage() {
   return <main className="min-h-screen bg-[#0b0c12] text-[#e9e8f2]">
     <header className="flex h-16 items-center justify-between border-b border-[#252835] px-4 md:px-7">
       <div className="flex items-center gap-3"><a href="/" className="rounded-lg p-2 text-[#a99aff] hover:bg-[#1b1c29]" aria-label="Back to dashboard"><ArrowLeft size={18}/></a><div><div className="text-xs font-semibold tracking-[.16em]">ARCHITECT <span className="text-[#626779]">/ WORKSPACE</span></div><div className="mt-0.5 text-[11px] text-[#8d91a1]">{project.name}</div></div></div>
-      <div className="flex items-center gap-3 text-[10px] text-[#8d91a1]"><span className="hidden sm:flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#65d6c6]"/> Saved locally in this browser</span><AuthControl/></div>
+      <div className="flex items-center gap-2 text-[10px] text-[#8d91a1]"><span className="hidden sm:flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#65d6c6]"/> Saved locally</span><button onClick={exportProject} className="rounded-md border border-[#343047] px-2.5 py-2 text-[10px] text-[#c7c3df]">Backup</button><label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-[#343047] px-2.5 py-2 text-[10px] text-[#c7c3df]"><Upload size={12}/> Restore<input type="file" accept=".json,application/json" onChange={importProject} className="hidden"/></label><AuthControl/></div>
     </header>
     <div className="grid min-h-[calc(100vh-64px)] grid-cols-1 md:grid-cols-[230px_minmax(0,1fr)]">
       <aside className="border-b border-[#252835] bg-[#0e1018] p-4 md:border-b-0 md:border-r">
@@ -101,7 +101,7 @@ export default function WorkspacePage() {
       </aside>
       <section className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#252835] px-4 py-3"><div className="flex items-center gap-2 text-xs text-[#b9bbca]">{activeFile?.path ?? "No file selected"}{!saved && <span className="text-[#e6b86c]">• Unsaved</span>}</div><div className="flex gap-2"><button onClick={downloadCurrent} disabled={!activeFile} className="flex items-center gap-1.5 rounded-md border border-[#343047] px-3 py-2 text-[10px] text-[#c7c3df] disabled:opacity-40"><ArrowDownToLine size={13}/> Download</button><button onClick={saveCurrent} disabled={!activeFile || saved} className="flex items-center gap-1.5 rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:opacity-40"><Save size={13}/> Save</button></div></div>
-        <div className="min-h-[340px] flex-1 p-3 md:p-5"><textarea aria-label="File editor" spellCheck={false} value={draft} onChange={(event) => { setDraft(event.target.value); setSaved(false); }} className="h-full min-h-[320px] w-full resize-y rounded-lg border border-[#252835] bg-[#0e1018] p-4 font-mono text-xs leading-6 text-[#d9d8e5] outline-none focus:border-[#7565db]" /></div>
+        {backupMessage && <div role="status" className="border-b border-[#252835] px-4 py-2 text-[10px] text-[#a99aff]">{backupMessage}</div>}\n        <div className="min-h-[340px] flex-1 p-3 md:p-5"><textarea aria-label="File editor" spellCheck={false} value={draft} onChange={(event) => { setDraft(event.target.value); setSaved(false); }} className="h-full min-h-[320px] w-full resize-y rounded-lg border border-[#252835] bg-[#0e1018] p-4 font-mono text-xs leading-6 text-[#d9d8e5] outline-none focus:border-[#7565db]" /></div>
         <div className="border-t border-[#252835] bg-[#0e1018]">
           <div className="flex items-center gap-2 border-b border-[#252835] px-4 py-2 text-[10px] font-semibold tracking-[.12em] text-[#969aab]"><TerminalIcon size={14}/> LOCAL FILE CONSOLE <span className="font-normal tracking-normal text-[#626779]">· not an OS shell</span></div>
           <div className="max-h-36 overflow-auto px-4 py-3 font-mono text-[10px] leading-5 text-[#aeb1c0]">{terminalLines.map((line, index) => <div key={index} className="whitespace-pre-wrap">{line}</div>)}</div>
