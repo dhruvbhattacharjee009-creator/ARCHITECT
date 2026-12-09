@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine, ArrowLeft, FilePlus2, Folder, FolderOpen, Save, Terminal as TerminalIcon, Upload, X } from "lucide-react";
-import { createProject, createProjectBackup, loadProject, parseProjectBackup, saveProject, type WorkspaceProject } from "@/lib/workspace/storage";
+import { createProject, createProjectBackup, isSafeWorkspacePath, loadProject, parseProjectBackup, saveProject, type WorkspaceProject } from "@/lib/workspace/storage";
 import AuthControl from "@/components/auth-control";
 
 export default function WorkspacePage() {
@@ -132,7 +132,7 @@ export default function WorkspacePage() {
         <div className="mb-3 flex items-center justify-between"><div className="text-[10px] font-semibold tracking-[.16em] text-[#85899b]">PROJECT FILES</div><button onClick={() => setShowNew(true)} className="rounded-md p-1.5 text-[#a99aff] hover:bg-[#211e35]" aria-label="Add file"><FilePlus2 size={16}/></button></div>
         <div className="mb-3 flex items-center gap-2 text-xs text-[#d7d5e2]"><FolderOpen size={15} className="text-[#a99aff]"/>{project.name}</div>
         <div className="space-y-1">{project.files.map((file) => <button key={file.path} onClick={() => { if (!saved && !window.confirm("Discard unsaved edits?")) return; setSelected(file.path); }} className={`flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs ${selected === file.path ? "bg-[#211e35] text-white" : "text-[#969aab] hover:bg-[#191b25]"}`}><span className="text-[#8b7cff]">{"</>"}</span><span className="truncate">{file.path}</span></button>)}</div>
-        <div className="mt-6 rounded-lg border border-[#292b39] bg-[#12141d] p-3 text-[10px] leading-relaxed text-[#85899b]"><Folder size={14} className="mb-2 text-[#a99aff]"/>This milestone stores files in browser storage. Cloud sync, Git operations, and real shell execution are not connected yet.</div>
+        <div className="mt-6 rounded-lg border border-[#292b39] bg-[#12141d] p-3 text-[10px] leading-relaxed text-[#85899b]"><Folder size={14} className="mb-2 text-[#a99aff]"/>Projects are stored in this browser. Use Backup to export a portable JSON file or Restore to replace this workspace. Cloud sync is not connected.</div>
       </aside>
       <section className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#252835] px-4 py-3"><div className="flex items-center gap-2 text-xs text-[#b9bbca]">{activeFile?.path ?? "No file selected"}{!saved && <span className="text-[#e6b86c]">• Unsaved</span>}</div><div className="flex gap-2"><button onClick={downloadCurrent} disabled={!activeFile} className="flex items-center gap-1.5 rounded-md border border-[#343047] px-3 py-2 text-[10px] text-[#c7c3df] disabled:opacity-40"><ArrowDownToLine size={13}/> Download</button><button onClick={saveCurrent} disabled={!activeFile || saved} className="flex items-center gap-1.5 rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:opacity-40"><Save size={13}/> Save</button></div></div>
