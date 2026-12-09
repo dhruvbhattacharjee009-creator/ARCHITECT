@@ -1,29 +1,28 @@
 # ARCHITECT
 
-**An AI engineering workspace for the next generation of builders.**
+**A free-first AI engineering workspace for students and independent builders.**
 
-ARCHITECT turns a product idea into a structured, testable software project through coordinated AI agents, a transparent engineering workflow, and a learning-first interface.
+ARCHITECT is being built as a real engineering workflow: plan a project, manage its files, connect an explicitly configured model, review generated changes, and test before publishing.
 
-## Product principles
+## Current implementation
 
-- **Free-first:** no paid API key or subscription is required to use the core product. Provider quotas and free-tier limits will be made visible; unlimited free inference is not promised.
-- **Cloud execution:** builds and agent tasks run on remote infrastructure, not on a user's phone.
-- **Human approval:** agents can plan, implement, test, and prepare changes; publishing always requires explicit approval.
-- **Learning built in:** explain decisions, generated code, tests, and debugging steps.
-- **Real engineering:** clear task states, diffs, logs, test results, and security boundaries—not a pretend chat demo.
+- Next.js 14, React 18, TypeScript and Tailwind.
+- Browser-local project workspace with file creation, editing, saving and download.
+- Safe read-only file console (not an operating-system shell).
+- Deterministic project planner exposed through a validated API route. It is rule-based, not an LLM.
+- Server-side OpenAI-compatible provider adapter and provider status endpoint.
+- GitHub OAuth sign-in foundation with signed HTTP-only sessions.
+- AI generation API requires a valid signed-in session.
+- AI generation is disabled by default until deployment abuse controls and provider configuration are ready.
+- GitHub Actions production build is used for continuous integration.
 
-## Initial architecture
+## Important limitations
 
-- Web: Next.js App Router, TypeScript, Tailwind CSS.
-- Workspace UI: project navigation, agent activity, editor/preview surfaces, task timeline, and run logs.
-- Integration layer (planned): GitHub App/OAuth with least-privilege permissions.
-- Orchestration (planned): task graph with bounded agent roles and explicit handoffs.
-- Execution (planned): isolated, quota-limited cloud workers; GitHub Actions where appropriate.
-- Model routing (planned): pluggable adapters for genuinely available free inference endpoints, with rate limits and graceful fallback.
-
-## Development status
-
-The first milestone is the product shell and design system. Backend execution, model routing, GitHub authorization, and autonomous code changes will be added only after their security and quota behavior is verified.
+- GitHub OAuth requires operator-created OAuth App credentials and a registered callback URL.
+- Projects currently persist in the browser's local storage; there is no account-backed cloud sync yet.
+- No live AI provider is connected by default. Open model weights do not mean hosted inference is free.
+- No real shell, isolated code runner, Git push/pull, autonomous multi-agent execution, or end-to-end browser test is claimed yet.
+- Free inference providers may impose quotas, data-use conditions and rate limits. ARCHITECT will not silently fall back to a paid model.
 
 ## Run locally
 
@@ -34,9 +33,18 @@ npm run dev
 
 Requires Node.js 20.9 or newer.
 
-## Safety and trust
+## Environment configuration
 
-Never commit API keys, OAuth tokens, private keys, or user secrets. Do not execute untrusted repository code on the web server. Every worker must be isolated, time-limited, resource-limited, and auditable. Generated changes remain unpublished until the user approves them.
+See [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md) and [`.env.example`](.env.example). OAuth credentials, session signing secrets and model API keys must be server-side environment variables. Never commit real secrets or use `NEXT_PUBLIC_*` for private credentials.
+
+Keep `ARCHITECT_AI_GENERATION_ENABLED=false` until authentication, deployment abuse controls and an explicitly approved provider are configured.
+
+## Security principles
+
+- Never commit API keys, OAuth tokens, private keys or user secrets.
+- Never execute untrusted repository code on the web server.
+- Future workers must be isolated, time-limited, resource-limited and auditable.
+- Generated changes must remain unpublished until the user approves them.
 
 ## License
 
