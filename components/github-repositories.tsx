@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Github, RefreshCw, Lock, Globe, ExternalLink, GitBranch, UploadCloud } from "lucide-react";
+import { Github, RefreshCw, Lock, Globe, ExternalLink, UploadCloud } from "lucide-react";
 
 type Repo = { id: number; fullName: string; isPrivate: boolean; url: string; defaultBranch: string | null };
 type State = { configured: boolean; connected: boolean; totalCount?: number; repositories: Repo[]; error?: string };
@@ -13,6 +13,7 @@ export default function GitHubRepositories({ files = [] }: { files?: WorkspaceFi
   const [selectedRepo, setSelectedRepo] = useState("");
   const [publishing, setPublishing] = useState(false);
   const [publishMessage, setPublishMessage] = useState("");
+  const [publishUrl, setPublishUrl] = useState("");
 
   async function refresh() {
     setLoading(true);
@@ -30,10 +31,11 @@ export default function GitHubRepositories({ files = [] }: { files?: WorkspaceFi
     if (!selectedRepo || !files.length || publishing) return;
     const repo = state?.repositories.find(item => String(item.id) === selectedRepo);
     if (!repo) return;
-    const confirmed = window.confirm(`Publish ${files.length} workspace file(s) to a NEW branch in ${repo.fullName}? Existing repository files will never be overwritten. Review the branch on GitHub before merging it.`);
+    const confirmed = window.confirm(`Publish ${files.length} workspace file(s) to a NEW branch in ${repo.fullName} and open a pull request? Existing repository files will never be overwritten. The default branch will remain unchanged.`);
     if (!confirmed) return;
     setPublishing(true);
-    setPublishMessage("Creating a protected branch and publishing files…");
+    setPublishMessage("Creating a protected branch and opening a review pull request…");
+    setPublishUrl("");
     try {
       const response = await fetch("/api/github/publish", {
         method: "POST",
@@ -42,8 +44,12 @@ export default function GitHubRepositories({ files = [] }: { files?: WorkspaceFi
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Publishing failed.");
-      setPublishMessage(`Published ${data.filesPublished} files to ${data.branch}. The default branch was not changed.`);
-      if (data.commitUrl) window.open(data.commitUrl, "_blank", "noopener,noreferrer");
+      const message = data.pullRequestUrl
+        ? `Published ${data.filesPublished} files and opened pull request #${data.pullRequestNumber}. The default branch was not changed.`
+        : `Published ${data.filesPublished} files to ${data.branch}. ${data.pullRequestError || "Create a pull request manually from the branch."}`;
+      setPublishMessage(message);
+      setPublishUrl(data.pullRequestUrl || data.commitUrl || "");
+      if (data.pullRequestUrl || data.commitUrl) window.open(data.pullRequestUrl || data.commitUrl, "_blank", "noopener,noreferrer");
     } catch (error) {
       setPublishMessage(error instanceof Error ? error.message : "Publishing failed.");
     } finally { setPublishing(false); }
@@ -65,9 +71,10 @@ export default function GitHubRepositories({ files = [] }: { files?: WorkspaceFi
           <select id="architect-target-repo" value={selectedRepo} onChange={event => setSelectedRepo(event.target.value)} className="w-full rounded-md border border-[#343047] bg-[#0e1018] px-3 py-2 text-[11px] text-[#d8d4f0]">
             {state.repositories.map(repo => <option key={repo.id} value={repo.id}>{repo.fullName}</option>)}
           </select>
-          <button onClick={() => void publish()} disabled={!files.length || publishing || !selectedRepo} className="mt-2 flex w-full items-center justify-center gap-2 rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:cursor-not-allowed disabled:opacity-50"><UploadCloud size={13}/>{publishing ? "Publishing…" : `Publish ${files.length} workspace file(s) to new branch`}</button>
-          <p className="mt-2 text-[9px] leading-4 text-[#85899b]">Requires GitHub App Contents: Read and write. Publishing creates a new branch, refuses path collisions, and never updates the default branch.</p>
+          <button onClick={() => void publish()} disabled={!files.length || publishing || !selectedRepo} className="mt-2 flex w-full items-center justify-center gap-2 rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:cursor-not-allowed disabled:opacity-50"><UploadCloud size={13}/>{publishing ? "Publishing…" : `Publish ${files.length} workspace file(s) and open PR`}</button>
+          <p className="mt-2 text-[9px] leading-4 text-[#85899b]">Requires GitHub App Contents: Read and write and Pull requests: Read and write. Creates a new branch, refuses path collisions, and never updates the default branch.</p>
           {publishMessage && <p role="status" className="mt-2 break-words text-[10px] text-[#a99aff]">{publishMessage}</p>}
+          {publishUrl && <a href={publishUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[10px] text-[#65d6c6]">Open GitHub review <ExternalLink size={11}/></a>}
         </div>
       </>}
     </div>}
