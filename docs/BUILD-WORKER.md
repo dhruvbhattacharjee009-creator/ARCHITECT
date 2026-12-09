@@ -18,13 +18,16 @@ The repository includes a copyable workflow at `docs/templates/architect-user-bu
 
 ## How to use it
 
-1. Copy `docs/templates/architect-user-build.yml` from ARCHITECT into the target project's `.github/workflows/architect-build.yml`.
-2. Commit the workflow to that project repository.
-3. Open the target repository's **Actions** tab.
-4. Select **ARCHITECT User-Owned Build Worker**, choose the branch, and run it manually.
-5. Inspect the test/build logs and download the artifact if one was produced.
+The workspace's **Export Build ZIP** action now packages the current project files together with `.github/workflows/architect-build.yml` and `ARCHITECT_BUILD_GUIDE.md`. This is the easiest route from the browser-local workspace to a repository build.
 
-The workflow is a starter template. It is not yet launched or controlled from the ARCHITECT web UI, and it does not automatically receive files from the browser-local workspace. The user must first place the approved project files in their own repository.
+1. Export the Build ZIP from the workspace.
+2. Create or open a GitHub repository you own.
+3. Upload the ZIP contents to the repository root and commit them.
+4. Open the target repository's **Actions** tab.
+5. Select **ARCHITECT Build**, choose the branch, and run it manually.
+6. Inspect the test/build logs and download the artifact if one was produced.
+
+You can also copy `docs/templates/architect-user-build.yml` manually. The workflow is not yet launched or controlled from the ARCHITECT web UI, and it does not automatically receive files from the browser-local workspace. The user must upload the approved project files to their own repository.
 
 ## Security and reliability boundaries
 
