@@ -57,3 +57,7 @@ A copyable, manually triggered GitHub Actions workflow is available at [docs/tem
 ## GitHub App repository discovery
 
 The workspace includes an initial read-only GitHub App integration. See [docs/GITHUB-APP.md](docs/GITHUB-APP.md) for operator setup. It lists repositories granted to a personal-account installation; it does not yet push files, dispatch workflows, or retrieve build artifacts. The App must be configured with server-side secrets before connection can work.
+
+## Deployment
+
+ARCHITECT requires a Next.js-capable host because it uses server-side API routes. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the deployment checklist and safe environment configuration. A live URL is only available after the hosting provider completes deployment; GitHub Actions CI is not itself a public website host.
