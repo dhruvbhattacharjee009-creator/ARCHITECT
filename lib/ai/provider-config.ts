@@ -11,6 +11,8 @@ export function getProviderConfig(): ProviderConfig | null {
   const model = process.env.ARCHITECT_AI_MODEL?.trim();
   const provider = process.env.ARCHITECT_AI_PROVIDER?.trim() || "OpenAI-compatible provider";
 
+  // Keep generation off until authenticated workspace access is implemented.
+  if (process.env.ARCHITECT_AI_GENERATION_ENABLED !== "true") return null;
   if (!baseUrl || !apiKey || !model) return null;
 
   let parsed: URL;
