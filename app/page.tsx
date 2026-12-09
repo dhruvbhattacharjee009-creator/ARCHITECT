@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import AuthControl from "@/components/auth-control";
 import { createProject } from "@/lib/workspace/storage";
 import { saveLatestPlan } from "@/lib/workspace/plan-storage";
 import type { ProjectPlan } from "@/lib/ai/planner";
@@ -75,7 +76,7 @@ export default function Home() {
     <section className="min-w-0 flex-1">
       <header className="h-[68px] border-b border-[#222532] flex items-center justify-between px-4 md:px-8 bg-[#0b0c12]/80 backdrop-blur-xl">
         <div className="flex items-center gap-3"><button onClick={()=>setMobileNav(true)} className="lg:hidden text-[#a4a7b5]"><Menu size={19}/></button><div className="text-xs text-[#777b8d]">ARCHITECT <span className="mx-2 text-[#424553]">/</span><span className="text-[#d9d9e2]">{active}</span></div></div>
-        <div className="flex items-center gap-2"><div className="hidden sm:flex items-center gap-2 rounded-md border border-[#292b39] px-2.5 py-1.5 text-[10px] text-[#85899b]"><span className="h-1.5 w-1.5 rounded-full bg-[#63d8c7]"/> Systems operational</div><button className="rounded-lg p-2 text-[#85899b] hover:bg-[#1a1c26]"><CircleHelp size={16}/></button><button className="rounded-lg p-2 text-[#85899b] hover:bg-[#1a1c26]"><Activity size={16}/></button></div>
+        <div className="flex items-center gap-2"><AuthControl/><div className="hidden sm:flex items-center gap-2 rounded-md border border-[#292b39] px-2.5 py-1.5 text-[10px] text-[#85899b]"><span className="h-1.5 w-1.5 rounded-full bg-[#63d8c7]"/> Systems operational</div><button className="rounded-lg p-2 text-[#85899b] hover:bg-[#1a1c26]"><CircleHelp size={16}/></button><button className="rounded-lg p-2 text-[#85899b] hover:bg-[#1a1c26]"><Activity size={16}/></button></div>
       </header>
       <div className="mx-auto max-w-[1500px] p-5 md:p-8 xl:px-12">
         <div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex items-center gap-2 text-[10px] tracking-[.18em] text-[#9c8fff] font-semibold"><span className="h-1.5 w-1.5 rounded-full bg-[#9c8fff]"/> YOUR ENGINEERING COMMAND CENTER</div><h1 className="mt-3 text-[26px] md:text-[32px] font-semibold tracking-[-.04em]">Build something remarkable.</h1><p className="mt-2 text-sm text-[#85899b]">From first idea to verified software — with an AI engineering team.</p></div><button onClick={()=>setShowNew(true)} className="flex items-center gap-2 rounded-lg bg-[#8b7cff] px-4 py-2.5 text-xs font-semibold text-[#100e1a] hover:bg-[#a99aff]"><Plus size={15}/> Create project</button></div>
