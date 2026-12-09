@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Status = { configured: boolean; provider: string | null; model: string | null; protocol: string | null; reason?: string };
+type Status = { configured: boolean; provider: string | null; model: string | null; protocol: string | null; accessAllowlistConfigured?: boolean; reason?: string };
 
 export default function ProviderReadiness() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -26,7 +26,7 @@ export default function ProviderReadiness() {
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#8f91a9]">AI inference readiness</p>
         <h3 className="mt-1 text-sm font-semibold text-[#eeedf8]">Server-side model connection</h3>
       </div>
-      <span className={`rounded-full border px-2.5 py-1 text-[10px] ${status?.configured ? "border-emerald-700/60 bg-emerald-950/40 text-emerald-300" : "border-amber-700/60 bg-amber-950/30 text-amber-200"}`}>
+      <span className={`rounded-full border px-2.5 py-1 text-[10px] ${status?.configured && status.accessAllowlistConfigured ? "border-emerald-700/60 bg-emerald-950/40 text-emerald-300" : "border-amber-700/60 bg-amber-950/30 text-amber-200"}`}>
         {error ? "Status unavailable" : status === null ? "Checking…" : status.configured ? "Configured" : "Not configured"}
       </span>
     </div>
@@ -36,6 +36,7 @@ export default function ProviderReadiness() {
         <p>Model: <strong className="text-[#f1efff]">{status.model}</strong></p>
         <p>Protocol: <strong className="text-[#f1efff]">{status.protocol}</strong></p>
         <p>Credentials: <strong className="text-emerald-300">Stored server-side</strong></p>
+        <p>Access allowlist: <strong className={status.accessAllowlistConfigured ? "text-emerald-300" : "text-amber-200"}>{status.accessAllowlistConfigured ? "Configured" : "Missing — generation blocked"}</strong></p>
       </div>
     ) : status && (
       <div className="mt-3 space-y-2 text-xs leading-5 text-[#aaaabd]">
@@ -49,6 +50,7 @@ export default function ProviderReadiness() {
           <li>ARCHITECT_AI_PROVIDER (optional display name)</li>
         </ul>
         <p>Set these as deployment secrets/environment variables. Never paste API keys into the workspace, browser code, GitHub commits, or this chat. Verify the provider’s free quota and account eligibility before enabling it.</p>
+        <p className="text-[#d7d4e8]">For restricted access, also set <code className="font-mono text-[#b9b8cb]">ARCHITECT_AI_ALLOWED_GITHUB_IDS</code> to comma-separated numeric GitHub user IDs. Without this allowlist, every AI generation endpoint returns 403 even when a provider is configured.</p>
         <a href="https://github.com/dhruvbhattacharjee009-creator/ARCHITECT/blob/main/docs/AI-STRATEGY.md" target="_blank" rel="noreferrer" className="inline-flex text-[#aaa0ff] underline underline-offset-4">Read the AI provider policy</a>
       </div>
     )}
