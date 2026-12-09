@@ -49,3 +49,7 @@ Keep `ARCHITECT_AI_GENERATION_ENABLED=false` until authentication, deployment ab
 ## License
 
 MIT
+
+## Isolated build worker (starter)
+
+A copyable, manually triggered GitHub Actions workflow is available at [docs/templates/architect-user-build.yml](docs/templates/architect-user-build.yml). It runs in a user's own repository with read-only permissions, no supplied secrets, bounded timeouts, and short-lived artifacts. See [docs/BUILD-WORKER.md](docs/BUILD-WORKER.md) for setup and limitations. This is not yet integrated with the ARCHITECT dashboard and does not execute browser-local workspace files.
