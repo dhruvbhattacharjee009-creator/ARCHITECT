@@ -12,7 +12,7 @@ Create a GitHub App owned by the deployment operator. Configure:
 - Callback URL: `https://YOUR_DOMAIN/api/github/install/callback`.
 - Setup URL: `https://YOUR_DOMAIN/api/github/install/callback`.
 - Webhook: disabled for this initial milestone.
-- Repository permissions: **Metadata: Read-only** and **Contents: Read-only**.
+- Repository permissions: **Metadata: Read-only** and **Contents: Read and write**.
 - Subscribe to no events for this milestone.
 - Where possible, restrict installation to selected repositories rather than all repositories.
 - This first implementation links only installations on the same personal GitHub account as the signed-in user; organization installations are intentionally rejected.
