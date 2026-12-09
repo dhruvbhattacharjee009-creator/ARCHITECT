@@ -16,7 +16,8 @@ export async function GET(request:Request) {
   const stored=cookies().get("architect_github_install_state")?.value;
   const id=Number(url.searchParams.get("installation_id"));
   const action=url.searchParams.get("setup_action");
-  const fail=(message:string,status=400)=>{const r=NextResponse.redirect(new URL(`/workspace?github_error=${encodeURIComponent(message)}`,url));r.cookies.delete("architect_github_install_state");return r;};
+  const clearState=(response:NextResponse)=>{response.cookies.set("architect_github_install_state","",{httpOnly:true,secure:url.protocol==="https:",sameSite:"lax",path:"/api/github",maxAge:0});return response;};
+  const fail=(message:string,status=400)=>clearState(NextResponse.redirect(new URL(`/workspace?github_error=${encodeURIComponent(message)}`,url)));
   if(!user) return fail("Sign in before connecting a repository.",401);
   if(!isGitHubAppConfigured()) return fail("GitHub App is not configured.",503);
   if(!state||!stored||!same(state,stored)||!Number.isSafeInteger(id)||id<=0||action!=="install") return fail("GitHub App installation could not be verified.");
@@ -24,6 +25,6 @@ export async function GET(request:Request) {
   if(!signed) return fail("Could not securely save the installation.",503);
   const response=NextResponse.redirect(new URL("/workspace?github_connected=1",url));
   response.cookies.set(installationCookieName,signed,{httpOnly:true,secure:url.protocol==="https:",sameSite:"lax",path:"/",maxAge:installationCookieMaxAge});
-  response.cookies.delete("architect_github_install_state");
+  response.cookies.set("architect_github_install_state","",{httpOnly:true,secure:url.protocol==="https:",sameSite:"lax",path:"/api/github",maxAge:0});
   return response;
 }
