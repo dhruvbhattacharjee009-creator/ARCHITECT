@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine, ArrowLeft, FilePlus2, Folder, FolderOpen, Save, Terminal as TerminalIcon, Upload, X } from "lucide-react";
-import { createProject, createProjectBackup, isSafeWorkspacePath, loadProject, parseProjectBackup, saveProject, type WorkspaceProject } from "@/lib/workspace/storage";
+import { createProject, createProjectBackup, isSafeWorkspacePath, loadProject, parseProjectBackup, saveProject, validateWorkspaceProject, type WorkspaceProject } from "@/lib/workspace/storage";
 import AuthControl from "@/components/auth-control";
 import SandboxPreview from "@/components/sandbox-preview";
 import ProviderReadiness from "@/components/provider-readiness";
@@ -31,6 +31,25 @@ export default function WorkspacePage() {
     if (!current) current = createProject("My first project");
     setProject(current);
     setSelected(current.files[0]?.path ?? "");
+  }, []);
+
+  useEffect(() => {
+    function handleGitHubImport(event: Event) {
+      try {
+        const incoming = (event as CustomEvent<WorkspaceProject>).detail;
+        const imported = validateWorkspaceProject(incoming);
+        saveProject(imported);
+        setProject(imported);
+        setSelected(imported.files[0]?.path ?? "");
+        setDraft(imported.files[0]?.content ?? "");
+        setSaved(true);
+        setBackupMessage(`Loaded ${imported.files.length} files from GitHub. Your local workspace has been replaced.`);
+      } catch (error) {
+        setBackupMessage(error instanceof Error ? error.message : "Could not load the GitHub project.");
+      }
+    }
+    window.addEventListener("architect:load-github-project", handleGitHubImport);
+    return () => window.removeEventListener("architect:load-github-project", handleGitHubImport);
   }, []);
 
   const activeFile = useMemo(() => project?.files.find((file) => file.path === selected) ?? null, [project, selected]);
@@ -222,7 +241,7 @@ export default function WorkspacePage() {
         <div className="mb-3 flex items-center justify-between"><div className="text-[10px] font-semibold tracking-[.16em] text-[#85899b]">PROJECT FILES</div><button onClick={() => setShowNew(true)} className="rounded-md p-1.5 text-[#a99aff] hover:bg-[#211e35]" aria-label="Add file"><FilePlus2 size={16}/></button></div>
         <div className="mb-3 flex items-center gap-2 text-xs text-[#d7d5e2]"><FolderOpen size={15} className="text-[#a99aff]"/>{project.name}</div>
         <div className="space-y-1">{project.files.map((file) => <button key={file.path} onClick={() => { if (!saved && !window.confirm("Discard unsaved edits?")) return; setSelected(file.path); }} className={`flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs ${selected === file.path ? "bg-[#211e35] text-white" : "text-[#969aab] hover:bg-[#191b25]"}`}><span className="text-[#8b7cff]">{"</>"}</span><span className="truncate">{file.path}</span></button>)}</div>
-        <div className="mt-6 rounded-lg border border-[#292b39] bg-[#12141d] p-3 text-[10px] leading-relaxed text-[#85899b]"><Folder size={14} className="mb-2 text-[#a99aff]"/>Projects are stored in this browser. Use Backup to export a portable JSON file or Restore to replace this workspace. Cloud sync is not connected.</div>
+        <div className="mt-6 rounded-lg border border-[#292b39] bg-[#12141d] p-3 text-[10px] leading-relaxed text-[#85899b]"><Folder size={14} className="mb-2 text-[#a99aff]"/>Workspace edits are saved in this browser. Load a repository from GitHub to continue on another device, then publish approved changes to a new review branch.</div>
       </aside>
       <section className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#252835] px-4 py-3"><div className="flex items-center gap-2 text-xs text-[#b9bbca]">{activeFile?.path ?? "No file selected"}{!saved && <span className="text-[#e6b86c]">• Unsaved</span>}</div><div className="flex flex-wrap gap-2"><button onClick={() => setShowPreview(false)} disabled={!showPreview} className="rounded-md border border-[#343047] px-3 py-2 text-[10px] text-[#c7c3df] disabled:opacity-40">Editor</button><button onClick={() => setShowPreview(true)} disabled={!activeFile?.path.toLowerCase().endsWith(".html")} className="rounded-md border border-[#343047] px-3 py-2 text-[10px] text-[#c7c3df] disabled:opacity-40">Preview</button><button onClick={downloadCurrent} disabled={!activeFile} className="flex items-center gap-1.5 rounded-md border border-[#343047] px-3 py-2 text-[10px] text-[#c7c3df] disabled:opacity-40"><ArrowDownToLine size={13}/> Download</button><button onClick={saveCurrent} disabled={!activeFile || saved} className="flex items-center gap-1.5 rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:opacity-40"><Save size={13}/> Save</button></div></div>
