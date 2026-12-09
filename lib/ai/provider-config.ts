@@ -1,3 +1,4 @@
+import { isAiAccessAllowlistConfigured } from "./access-control";
 export type ProviderConfig = {
   baseUrl: string;
   apiKey: string;
@@ -37,6 +38,6 @@ export function getProviderConfig(): ProviderConfig | null {
 export function getPublicProviderStatus() {
   const config = getProviderConfig();
   return config
-    ? { configured: true, provider: config.provider, model: config.model, protocol: "OpenAI-compatible" as const }
-    : { configured: false, provider: null, model: null, protocol: null, reason: "No complete server-side provider configuration is present." };
+    ? { configured: true, provider: config.provider, model: config.model, protocol: "OpenAI-compatible" as const, accessAllowlistConfigured: isAiAccessAllowlistConfigured() }
+    : { configured: false, provider: null, model: null, protocol: null, accessAllowlistConfigured: isAiAccessAllowlistConfigured(), reason: "No complete server-side provider configuration is present." };
 }
