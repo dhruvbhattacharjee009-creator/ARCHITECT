@@ -22,9 +22,23 @@ test("stale proposals cannot overwrite newer edits", () => {
   assert.throws(() => applyFileChange(edited, proposal), /stale/);
 });
 
-test("proposal rejects unsafe paths and missing files", () => {
+test("proposal rejects unsafe paths", () => {
   assert.throws(() => createFileChange(project, "../secret", "x"), /Unsafe/);
-  assert.throws(() => createFileChange(project, "missing.ts", "x"), /no longer exists/);
+});
+
+test("approval can safely create a new file", () => {
+  const proposal = createFileChange(project, "src/new.ts", "export const value = 7;", "change-new");
+  const updated = applyFileChange(project, proposal);
+  assert.equal(updated.files.length, 2);
+  assert.equal(updated.files[1].path, "src/new.ts");
+  assert.equal(updated.files[1].content, "export const value = 7;");
+});
+
+test("new-file proposal becomes stale if the path is created before approval", () => {
+  const proposal = createFileChange(project, "src/new.ts", "new content", "change-collision");
+  const changed = { ...project, files: [...project.files, { path: "src/new.ts", content: "user-created", updatedAt: "2026-12-09T00:02:00.000Z" }] };
+  assert.equal(getFileChangeState(changed, proposal), "stale");
+  assert.throws(() => applyFileChange(changed, proposal), /stale/);
 });
 
 test("rejected proposals cannot be applied", () => {
