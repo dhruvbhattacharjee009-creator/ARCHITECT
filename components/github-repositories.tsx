@@ -85,13 +85,14 @@ export default function GitHubRepositories({ files = [] }: { files?: WorkspaceFi
 
   useEffect(() => {
     if (!activeBuild) return;
+    const buildRequest = activeBuild;
     let stopped = false;
     let attempts = 0;
     async function check() {
       if (stopped) return;
       attempts += 1;
       try {
-        const query = new URLSearchParams({ repositoryId: String(activeBuild.repositoryId), since: String(activeBuild.since) });
+        const query = new URLSearchParams({ repositoryId: String(buildRequest.repositoryId), since: String(buildRequest.since) });
         const response = await fetch(`/api/github/build/status?${query.toString()}`, { cache: "no-store" });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not read build status.");
