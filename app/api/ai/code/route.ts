@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { readSessionCookie, sessionCookieName } from "@/lib/auth/session";
 import { routeModelRequest } from "@/lib/ai/router";
+import { isAiUserAllowed } from "@/lib/ai/access-control";
 import { isSafeWorkspacePath } from "@/lib/workspace/storage";
 
 export const runtime = "nodejs";
