@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine, ArrowLeft, FilePlus2, Folder, FolderOpen, Save, Terminal as TerminalIcon, Upload, X } from "lucide-react";
 import { createProject, createProjectBackup, isSafeWorkspacePath, loadProject, parseProjectBackup, saveProject, type WorkspaceProject } from "@/lib/workspace/storage";
 import AuthControl from "@/components/auth-control";
+import SandboxPreview from "@/components/sandbox-preview";
 import { applyFileChange, buildChangePreview, createFileChange, getFileChangeState, rejectFileChange, type ProposedFileChange } from "@/lib/workspace/change-sets";
 
 export default function WorkspacePage() {
@@ -20,6 +21,7 @@ export default function WorkspacePage() {
   const [generating, setGenerating] = useState(false);
   const [generationMessage, setGenerationMessage] = useState("");
   const [proposals, setProposals] = useState<ProposedFileChange[]>([]);
+  const [showPreview, setShowPreview] = useState(false);
 
   useEffect(() => {
     let current = loadProject();
@@ -198,7 +200,7 @@ export default function WorkspacePage() {
         <div className="mt-6 rounded-lg border border-[#292b39] bg-[#12141d] p-3 text-[10px] leading-relaxed text-[#85899b]"><Folder size={14} className="mb-2 text-[#a99aff]"/>Projects are stored in this browser. Use Backup to export a portable JSON file or Restore to replace this workspace. Cloud sync is not connected.</div>
       </aside>
       <section className="flex min-w-0 flex-col">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#252835] px-4 py-3"><div className="flex items-center gap-2 text-xs text-[#b9bbca]">{activeFile?.path ?? "No file selected"}{!saved && <span className="text-[#e6b86c]">• Unsaved</span>}</div><div className="flex gap-2"><button onClick={downloadCurrent} disabled={!activeFile} className="flex items-center gap-1.5 rounded-md border border-[#343047] px-3 py-2 text-[10px] text-[#c7c3df] disabled:opacity-40"><ArrowDownToLine size={13}/> Download</button><button onClick={saveCurrent} disabled={!activeFile || saved} className="flex items-center gap-1.5 rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:opacity-40"><Save size={13}/> Save</button></div></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#252835] px-4 py-3"><div className="flex items-center gap-2 text-xs text-[#b9bbca]">{activeFile?.path ?? "No file selected"}{!saved && <span className="text-[#e6b86c]">• Unsaved</span>}</div><div className="flex flex-wrap gap-2"><button onClick={() => setShowPreview(false)} disabled={!showPreview} className="rounded-md border border-[#343047] px-3 py-2 text-[10px] text-[#c7c3df] disabled:opacity-40">Editor</button><button onClick={() => setShowPreview(true)} disabled={!activeFile?.path.toLowerCase().endsWith(".html")} className="rounded-md border border-[#343047] px-3 py-2 text-[10px] text-[#c7c3df] disabled:opacity-40">Preview</button><button onClick={downloadCurrent} disabled={!activeFile} className="flex items-center gap-1.5 rounded-md border border-[#343047] px-3 py-2 text-[10px] text-[#c7c3df] disabled:opacity-40"><ArrowDownToLine size={13}/> Download</button><button onClick={saveCurrent} disabled={!activeFile || saved} className="flex items-center gap-1.5 rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:opacity-40"><Save size={13}/> Save</button></div></div>
         {backupMessage && <div role="status" className="border-b border-[#252835] px-4 py-2 text-[10px] text-[#a99aff]">{backupMessage}</div>}
         <div className="border-b border-[#252835] bg-[#11131d] p-4">
           <div className="mb-2 flex items-center justify-between gap-2"><div><div className="text-xs font-semibold tracking-[.12em] text-[#d8d4f0]">BUILD WITH ARCHITECT</div><p className="mt-1 text-[10px] text-[#85899b]">Planning, coding, review and one repair pass run in sequence. Generated files remain proposals until you approve them.</p></div><span className="rounded-full border border-[#39334f] px-2 py-1 text-[9px] text-[#b7aaff]">Approval required</span></div>
@@ -209,7 +211,7 @@ export default function WorkspacePage() {
             <div className="max-h-44 overflow-auto p-2 font-mono text-[10px] leading-5">{buildChangePreview(change.baseContent, change.proposedContent).map((line, index) => <div key={index} className={line.kind === "add" ? "whitespace-pre-wrap bg-[#17332e] px-2 text-[#8de0c9]" : line.kind === "remove" ? "whitespace-pre-wrap bg-[#3a202b] px-2 text-[#f0a6b6]" : "whitespace-pre-wrap px-2 text-[#8d91a1]"}>{line.kind === "add" ? "+ " : line.kind === "remove" ? "− " : "  "}{line.text || " "}</div>)}</div>
           </div>)}</div>}
         </div>
-        <div className="min-h-[340px] flex-1 p-3 md:p-5"><textarea aria-label="File editor" spellCheck={false} value={draft} onChange={(event) => { setDraft(event.target.value); setSaved(false); }} className="h-full min-h-[320px] w-full resize-y rounded-lg border border-[#252835] bg-[#0e1018] p-4 font-mono text-xs leading-6 text-[#d9d8e5] outline-none focus:border-[#7565db]" /></div>
+        <div className="min-h-[340px] flex-1 p-3 md:p-5">{showPreview && activeFile?.path.toLowerCase().endsWith(".html") ? <SandboxPreview html={draft} /> : <textarea aria-label="File editor" spellCheck={false} value={draft} onChange={(event) => { setDraft(event.target.value); setSaved(false); }} className="h-full min-h-[320px] w-full resize-y rounded-lg border border-[#252835] bg-[#0e1018] p-4 font-mono text-xs leading-6 text-[#d9d8e5] outline-none focus:border-[#7565db]" />}</div>
         <div className="border-t border-[#252835] bg-[#0e1018]">
           <div className="flex items-center gap-2 border-b border-[#252835] px-4 py-2 text-[10px] font-semibold tracking-[.12em] text-[#969aab]"><TerminalIcon size={14}/> LOCAL FILE CONSOLE <span className="font-normal tracking-normal text-[#626779]">· not an OS shell</span></div>
           <div className="max-h-36 overflow-auto px-4 py-3 font-mono text-[10px] leading-5 text-[#aeb1c0]">{terminalLines.map((line, index) => <div key={index} className="whitespace-pre-wrap">{line}</div>)}</div>
