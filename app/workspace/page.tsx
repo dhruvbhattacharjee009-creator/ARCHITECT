@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine, ArrowLeft, FilePlus2, Folder, FolderOpen, Save, Terminal as TerminalIcon, Upload, X } from "lucide-react";
 import { createProject, createProjectBackup, isSafeWorkspacePath, loadProject, parseProjectBackup, saveProject, type WorkspaceProject } from "@/lib/workspace/storage";
 import AuthControl from "@/components/auth-control";
+import { applyFileChange, buildChangePreview, createFileChange, getFileChangeState, rejectFileChange, type ProposedFileChange } from "@/lib/workspace/change-sets";
 
 export default function WorkspacePage() {
   const [project, setProject] = useState<WorkspaceProject | null>(null);
@@ -15,6 +16,10 @@ export default function WorkspacePage() {
   const [terminalLines, setTerminalLines] = useState<string[]>(["ARCHITECT local workspace", "Type help to see available read-only commands."]);
   const [saved, setSaved] = useState(true);
   const [backupMessage, setBackupMessage] = useState("");
+  const [buildBrief, setBuildBrief] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [generationMessage, setGenerationMessage] = useState("");
+  const [proposals, setProposals] = useState<ProposedFileChange[]>([]);
 
   useEffect(() => {
     let current = loadProject();
@@ -113,6 +118,59 @@ export default function WorkspacePage() {
     finally { event.target.value = ""; }
   }
 
+  async function generateCode() {
+    if (!project || buildBrief.trim().length < 12 || generating) return;
+    setGenerating(true);
+    setGenerationMessage("Requesting structured code from the configured AI provider…");
+    try {
+      const files = project.files.map((file) => ({
+        path: file.path,
+        content: file.path === selected && !saved ? draft : file.content
+      }));
+      const response = await fetch("/api/ai/code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brief: buildBrief, files })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Code generation failed.");
+      const staged = payload.changes.map((item: { path: string; content: string; reason?: string }) =>
+        createFileChange(project, item.path, item.content, crypto.randomUUID(), item.reason)
+      );
+      setProposals((current) => [...current, ...staged]);
+      setGenerationMessage("Generated " + staged.length + " proposal(s). Review every diff before applying.");
+    } catch (error) {
+      setGenerationMessage(error instanceof Error ? error.message : "Code generation failed.");
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  function approveGenerated(change: ProposedFileChange) {
+    if (!project) return;
+    try {
+      const next = applyFileChange(project, change);
+      persist(next);
+      setProposals((items) => items.filter((item) => item.id !== change.id));
+      setSelected(change.path);
+      setDraft(change.proposedContent);
+      setSaved(true);
+      setGenerationMessage("Approved " + change.path + ". Saved in this browser only.");
+    } catch (error) {
+      setGenerationMessage(error instanceof Error ? error.message : "Could not apply proposal.");
+    }
+  }
+
+  function rejectGenerated(change: ProposedFileChange) {
+    try {
+      rejectFileChange(change);
+      setProposals((items) => items.filter((item) => item.id !== change.id));
+      setGenerationMessage("Rejected " + change.path + ". No project file was changed.");
+    } catch (error) {
+      setGenerationMessage(error instanceof Error ? error.message : "Could not reject proposal.");
+    }
+  }
+
   function downloadCurrent() {
     if (!activeFile) return;
     const blob = new Blob([draft], { type: "text/plain;charset=utf-8" });
@@ -141,6 +199,15 @@ export default function WorkspacePage() {
       <section className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#252835] px-4 py-3"><div className="flex items-center gap-2 text-xs text-[#b9bbca]">{activeFile?.path ?? "No file selected"}{!saved && <span className="text-[#e6b86c]">• Unsaved</span>}</div><div className="flex gap-2"><button onClick={downloadCurrent} disabled={!activeFile} className="flex items-center gap-1.5 rounded-md border border-[#343047] px-3 py-2 text-[10px] text-[#c7c3df] disabled:opacity-40"><ArrowDownToLine size={13}/> Download</button><button onClick={saveCurrent} disabled={!activeFile || saved} className="flex items-center gap-1.5 rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:opacity-40"><Save size={13}/> Save</button></div></div>
         {backupMessage && <div role="status" className="border-b border-[#252835] px-4 py-2 text-[10px] text-[#a99aff]">{backupMessage}</div>}
+        <div className="border-b border-[#252835] bg-[#11131d] p-4">
+          <div className="mb-2 flex items-center justify-between gap-2"><div><div className="text-xs font-semibold tracking-[.12em] text-[#d8d4f0]">BUILD WITH ARCHITECT</div><p className="mt-1 text-[10px] text-[#85899b]">Describe the implementation. Generated files remain proposals until you approve them.</p></div><span className="rounded-full border border-[#39334f] px-2 py-1 text-[9px] text-[#b7aaff]">Approval required</span></div>
+          <textarea value={buildBrief} onChange={(event) => setBuildBrief(event.target.value)} placeholder="Example: Build a responsive task manager with project lists, task creation, filters and local persistence…" className="min-h-[82px] w-full rounded-lg border border-[#292b39] bg-[#0b0c12] p-3 text-xs leading-5 text-[#d9d8e5] outline-none focus:border-[#7565db]" />
+          <div className="mt-2 flex flex-wrap items-center gap-3"><button onClick={generateCode} disabled={generating || buildBrief.trim().length < 12} className="rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:opacity-40">{generating ? "Generating…" : "Generate code proposals"}</button><span role="status" className="text-[10px] text-[#a99aff]">{generationMessage}</span></div>
+          {proposals.length > 0 && <div className="mt-4 space-y-3">{proposals.map((change) => <div key={change.id} className="overflow-hidden rounded-lg border border-[#343047]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343047] px-3 py-2"><div className="min-w-0"><div className="truncate text-[10px] font-semibold text-[#d8d4f0]">{change.path}</div><div className="text-[9px] text-[#85899b]">{change.reason || "AI-proposed file change"} · {getFileChangeState(project, change)}</div></div><div className="flex gap-2"><button onClick={() => approveGenerated(change)} disabled={getFileChangeState(project, change) !== "pending"} className="rounded-md bg-[#65d6c6] px-3 py-1.5 text-[10px] font-semibold text-[#071412] disabled:opacity-40">Approve</button><button onClick={() => rejectGenerated(change)} className="rounded-md border border-[#51404a] px-3 py-1.5 text-[10px] text-[#e4a6b4]">Reject</button></div></div>
+            <div className="max-h-44 overflow-auto p-2 font-mono text-[10px] leading-5">{buildChangePreview(change.baseContent, change.proposedContent).map((line, index) => <div key={index} className={line.kind === "add" ? "whitespace-pre-wrap bg-[#17332e] px-2 text-[#8de0c9]" : line.kind === "remove" ? "whitespace-pre-wrap bg-[#3a202b] px-2 text-[#f0a6b6]" : "whitespace-pre-wrap px-2 text-[#8d91a1]"}>{line.kind === "add" ? "+ " : line.kind === "remove" ? "− " : "  "}{line.text || " "}</div>)}</div>
+          </div>)}</div>}
+        </div>
         <div className="min-h-[340px] flex-1 p-3 md:p-5"><textarea aria-label="File editor" spellCheck={false} value={draft} onChange={(event) => { setDraft(event.target.value); setSaved(false); }} className="h-full min-h-[320px] w-full resize-y rounded-lg border border-[#252835] bg-[#0e1018] p-4 font-mono text-xs leading-6 text-[#d9d8e5] outline-none focus:border-[#7565db]" /></div>
         <div className="border-t border-[#252835] bg-[#0e1018]">
           <div className="flex items-center gap-2 border-b border-[#252835] px-4 py-2 text-[10px] font-semibold tracking-[.12em] text-[#969aab]"><TerminalIcon size={14}/> LOCAL FILE CONSOLE <span className="font-normal tracking-normal text-[#626779]">· not an OS shell</span></div>
