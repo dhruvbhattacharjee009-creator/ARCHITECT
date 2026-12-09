@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { readSessionCookie, sessionCookieName } from "@/lib/auth/session";
 import { routeModelRequest } from "@/lib/ai/router";
-import type { ModelResponse, TaskKind } from "@/lib/ai/types";
+import type { ModelRequest, ModelResponse, TaskKind } from "@/lib/ai/types";
 import { isAiUserAllowed } from "@/lib/ai/access-control";
 import { isSafeWorkspacePath } from "@/lib/workspace/storage";
 import { parseBuildChanges, parseBuildReview, serializeBuildChanges, type BuildFile } from "@/lib/ai/build-pipeline";
