@@ -62,3 +62,15 @@ The workspace can list repositories granted to a personal-account installation, 
 ## Deployment
 
 ARCHITECT requires a Next.js-capable host because it uses server-side API routes. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the deployment checklist and safe environment configuration.
+
+
+## GitHub-backed project handoff (initial)
+
+The workspace can now load a repository's default branch into the browser editor using the GitHub App. This enables a user to move a project between devices by publishing a reviewed branch, merging it on GitHub, then loading the repository on the other device.
+
+- Import is explicit and asks for confirmation before replacing the current browser workspace.
+- Import is limited to 300 text files, 1 MB per file and 5 MB total.
+- Unsafe paths, secret-like filenames, oversized repositories, truncated Git trees, binary files and non-UTF-8 files are rejected.
+- The installation token stays server-side.
+- Browser edits are still stored locally; this is not automatic cloud sync or background autosave.
+- To hand off a project: publish to a new branch, review and merge the PR on GitHub, then load the repository on the other device.
