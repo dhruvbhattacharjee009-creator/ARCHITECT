@@ -30,7 +30,28 @@ export default function Home() {
   const [mobileNav, setMobileNav] = useState(false);
   const [tab, setTab] = useState("Overview");
   const [showNew, setShowNew] = useState(false);
-  async function generatePlan() {\n    setPlanning(true); setPlanError(""); setPlan(null);\n    try {\n      const response = await fetch("/api/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brief }) });\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.error || "Planning failed.");\n      setPlan(data.plan); saveLatestPlan(data.plan); setStarted(true);\n    } catch (error) { setPlanError(error instanceof Error ? error.message : "Planning failed."); }\n    finally { setPlanning(false); }\n  }\n  const nav = [{label:"Workspace",icon:LayoutDashboard},{label:"Projects",icon:FolderGit2},{label:"Agent control",icon:Bot},{label:"Learning studio",icon:Sparkles}];
+  async function generatePlan() {
+    setPlanning(true);
+    setPlanError("");
+    setPlan(null);
+    try {
+      const response = await fetch("/api/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brief })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Planning failed.");
+      setPlan(data.plan);
+      saveLatestPlan(data.plan);
+      setStarted(true);
+    } catch (error) {
+      setPlanError(error instanceof Error ? error.message : "Planning failed.");
+    } finally {
+      setPlanning(false);
+    }
+  }
+  const nav = [{label:"Workspace",icon:LayoutDashboard},{label:"Projects",icon:FolderGit2},{label:"Agent control",icon:Bot},{label:"Learning studio",icon:Sparkles}];
   return <main className="min-h-screen flex text-[#f4f4f8]">
     <aside className={`fixed z-30 inset-y-0 left-0 w-[248px] border-r border-[#222532] bg-[#0c0d13] flex flex-col transition-transform lg:translate-x-0 ${mobileNav?"translate-x-0":"-translate-x-full"} lg:static lg:shrink-0`}>
       <div className="h-[68px] px-5 flex items-center justify-between border-b border-[#222532]">
