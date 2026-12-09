@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createWorkspaceZip } from "../lib/workspace/zip";
+import { createBuildReadyWorkspaceZip, createWorkspaceZip } from "../lib/workspace/zip";
 import type { WorkspaceFile } from "../lib/workspace/storage";
 
 const sample: WorkspaceFile[] = [
@@ -36,4 +36,20 @@ test("rejects files larger than the per-file limit", () => {
 
 test("rejects empty and excessive file lists", () => {
   assert.throws(() => createWorkspaceZip([]), /1–300/);
+});
+
+test("build-ready ZIP includes the manual workflow and setup guide", () => {
+  const zip = createBuildReadyWorkspaceZip(sample, new Date("2026-12-09T12:00:00Z"));
+  const archiveText = new TextDecoder().decode(zip);
+  assert.ok(archiveText.includes(".github/workflows/architect-build.yml"));
+  assert.ok(archiveText.includes("ARCHITECT_BUILD_GUIDE.md"));
+  assert.ok(archiveText.includes("workflow_dispatch"));
+  assert.ok(archiveText.includes("persist-credentials: false"));
+});
+
+test("build-ready ZIP rejects collisions with reserved workflow paths", () => {
+  assert.throws(() => createBuildReadyWorkspaceZip([
+    ...sample,
+    { path: ".github/workflows/architect-build.yml", content: "user file", updatedAt: "" }
+  ]), /duplicate/);
 });
