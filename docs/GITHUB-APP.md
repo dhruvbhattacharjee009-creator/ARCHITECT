@@ -2,7 +2,7 @@
 
 ## Purpose
 
-ARCHITECT uses a GitHub App installation for repository access instead of expanding the existing sign-in OAuth scope. The first milestone is deliberately read-only repository discovery. The app's installation token is created server-side and is never returned to the browser.
+ARCHITECT uses a GitHub App installation for repository access instead of expanding the existing sign-in OAuth scope. The installation token is created server-side and is never returned to the browser. The user can inspect accessible repositories, publish approved workspace files to a separate branch, and request a pull request for human review.
 
 ## Create the GitHub App
 
@@ -12,12 +12,15 @@ Create a GitHub App owned by the deployment operator. Configure:
 - Callback URL: `https://YOUR_DOMAIN/api/github/install/callback`.
 - Setup URL: `https://YOUR_DOMAIN/api/github/install/callback`.
 - Webhook: disabled for this initial milestone.
-- Repository permissions: **Metadata: Read-only** and **Contents: Read and write**.
+- Repository permissions:
+  - **Metadata: Read-only**
+  - **Contents: Read and write**
+  - **Pull requests: Read and write** (needed for automatic PR creation; branch publishing still works if PR creation is denied).
 - Subscribe to no events for this milestone.
 - Where possible, restrict installation to selected repositories rather than all repositories.
-- This first implementation links only installations on the same personal GitHub account as the signed-in user; organization installations are intentionally rejected.
+- This implementation links only installations on the same personal GitHub account as the signed-in user; organization installations are intentionally rejected.
 
-Do not grant Contents write, Actions write, Administration, Workflows, or other permissions at this stage.
+Do not grant Actions write, Administration, Workflows, or other permissions at this stage.
 
 ## Server environment
 
@@ -40,11 +43,21 @@ The existing GitHub OAuth app remains responsible only for sign-in with `read:us
 4. ARCHITECT verifies state and signs an HttpOnly installation cookie bound to the current signed-in user.
 5. The repositories endpoint creates a short-lived installation access token on the server and requests the repositories granted to that installation.
 6. Only repository metadata is returned to the browser.
+7. After the user explicitly confirms publishing, ARCHITECT validates every path and size, checks for existing path collisions, creates blobs and a commit, and creates a new branch.
+8. ARCHITECT then attempts to open a pull request from that branch into the repository default branch. If PR permission is missing, the branch is still published safely and the UI provides the commit link and explains the missing permission.
+
+## Safety properties
+
+- Existing repository paths are never overwritten; collisions stop publishing.
+- Truncated remote trees stop publishing because collision checks cannot be trusted.
+- Publishing is size-limited and path-validated.
+- The default branch is never updated by this operation.
+- The browser never receives an installation token or private key.
+- A pull request is a review request, not an automatic merge. A human must inspect and merge it.
 
 ## Current limits
 
-- Read-only repository discovery only.
-- No clone, upload, commit, push, branch creation, workflow dispatch, log retrieval, or artifact retrieval yet.
+- No clone, pull/sync, workflow dispatch, log retrieval, or artifact retrieval yet.
 - The installation cookie lasts seven days and is tied to the signed-in account. Reinstall or disconnect controls are not implemented yet.
 - GitHub App credentials must be configured by the deployment operator before the feature can connect.
-- This feature has not completed a real GitHub App installation round trip until an operator configures the app and tests it on the deployed HTTPS domain.
+- The feature has not completed a real GitHub App installation and publish round trip until an operator configures the app and tests it on the deployed HTTPS domain.
