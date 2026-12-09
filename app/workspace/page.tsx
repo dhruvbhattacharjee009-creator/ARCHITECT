@@ -44,8 +44,12 @@ export default function WorkspacePage() {
 
   function addFile() {
     if (!project || !newPath.trim()) return;
-    const path = newPath.trim().replace(/^\/+/, "");
-    if (project.files.some((file) => file.path === path)) {
+    const path = newPath.trim();
+    if (!isSafeWorkspacePath(path)) {
+      setTerminalLines((lines) => [...lines, "Error: use a safe relative path. Avoid absolute paths, .., backslashes, .git, node_modules, and secret files."]);
+      return;
+    }
+    if (project.files.some((file) => file.path.toLowerCase() === path.toLowerCase())) {
       setTerminalLines((lines) => [...lines, "Error: a file with that path already exists."]);
       return;
     }
