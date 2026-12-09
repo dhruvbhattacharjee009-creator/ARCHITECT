@@ -15,6 +15,11 @@ export default function GitHubRepositories({ files = [] }: { files?: WorkspaceFi
   const [importing, setImporting] = useState(false);
   const [publishMessage, setPublishMessage] = useState("");
   const [publishUrl, setPublishUrl] = useState("");
+  const [building, setBuilding] = useState(false);
+  const [buildMessage, setBuildMessage] = useState("");
+  const [buildUrl, setBuildUrl] = useState("");
+  const [activeBuild, setActiveBuild] = useState<{ repositoryId: number; since: number } | null>(null);
+  const [buildRun, setBuildRun] = useState<{ status: string; conclusion: string | null; url: string; runNumber: number } | null>(null);
 
   async function refresh() {
     setLoading(true);
@@ -78,6 +83,63 @@ export default function GitHubRepositories({ files = [] }: { files?: WorkspaceFi
     } finally { setPublishing(false); }
   }
 
+  useEffect(() => {
+    if (!activeBuild) return;
+    let stopped = false;
+    let attempts = 0;
+    async function check() {
+      if (stopped) return;
+      attempts += 1;
+      try {
+        const query = new URLSearchParams({ repositoryId: String(activeBuild.repositoryId), since: String(activeBuild.since) });
+        const response = await fetch(`/api/github/build/status?${query.toString()}`, { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not read build status.");
+        if (data.found && data.run) {
+          setBuildRun(data.run);
+          setBuildUrl(data.run.url);
+          setBuildMessage(data.run.status === "completed"
+            ? `Build #${data.run.runNumber} completed: ${data.run.conclusion || "unknown"}.`
+            : `Build #${data.run.runNumber} is ${data.run.status.replaceAll("_", " ")}.`);
+          if (data.run.status === "completed") setActiveBuild(null);
+        } else if (attempts > 24) {
+          setBuildMessage("GitHub has not reported a run yet. Open Actions in the repository to check whether the workflow was queued.");
+          setActiveBuild(null);
+        }
+      } catch (error) {
+        setBuildMessage(error instanceof Error ? error.message : "Could not read build status.");
+        setActiveBuild(null);
+      }
+    }
+    void check();
+    const timer = window.setInterval(() => void check(), 5000);
+    return () => { stopped = true; window.clearInterval(timer); };
+  }, [activeBuild]);
+
+  async function startBuild() {
+    if (!selectedRepo || building || activeBuild) return;
+    const repo = state?.repositories.find(item => String(item.id) === selectedRepo);
+    if (!repo) return;
+    if (!window.confirm(`Start a GitHub Actions build for ${repo.fullName} on its default branch (${repo.defaultBranch})? This runs the repository's own build and test scripts on a GitHub-hosted runner. No ARCHITECT or provider secrets are sent to the runner.`)) return;
+    setBuilding(true);
+    setBuildMessage("Requesting a build from GitHub Actions…");
+    setBuildUrl("");
+    setBuildRun(null);
+    try {
+      const response = await fetch("/api/github/build/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repositoryId: Number(selectedRepo), runTests: true })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not start the build.");
+      setBuildMessage(`Build request accepted for ${data.repository} (${data.branch}). Waiting for GitHub runner…`);
+      setActiveBuild({ repositoryId: Number(selectedRepo), since: data.acceptedAt });
+    } catch (error) {
+      setBuildMessage(error instanceof Error ? error.message : "Could not start the build.");
+    } finally { setBuilding(false); }
+  }
+
   useEffect(() => { void refresh(); }, []);
 
   return <section className="rounded-lg border border-[#292b39] bg-[#11131d] p-3">
@@ -96,6 +158,10 @@ export default function GitHubRepositories({ files = [] }: { files?: WorkspaceFi
           </select>
           <button onClick={() => void importFromGitHub()} disabled={importing || !selectedRepo} className="mt-2 flex w-full items-center justify-center gap-2 rounded-md border border-[#514878] px-3 py-2 text-[10px] font-semibold text-[#c7c3df] disabled:cursor-not-allowed disabled:opacity-50"><DownloadCloud size={13}/>{importing ? "Loading repository…" : "Load repository into workspace"}</button>
           <button onClick={() => void publish()} disabled={!files.length || publishing || !selectedRepo} className="mt-2 flex w-full items-center justify-center gap-2 rounded-md bg-[#8b7cff] px-3 py-2 text-[10px] font-semibold text-[#100e1a] disabled:cursor-not-allowed disabled:opacity-50"><UploadCloud size={13}/>{publishing ? "Publishing…" : `Publish ${files.length} workspace file(s) and open PR`}</button>
+          <button onClick={() => void startBuild()} disabled={building || !!activeBuild || !selectedRepo} className="mt-2 flex w-full items-center justify-center gap-2 rounded-md border border-[#65d6c6] px-3 py-2 text-[10px] font-semibold text-[#65d6c6] disabled:cursor-not-allowed disabled:opacity-50">{building || activeBuild ? "Build running…" : "Run GitHub Actions build"}</button>
+          <p className="mt-2 text-[9px] leading-4 text-[#85899b]">Requires .github/workflows/architect-build.yml committed to the default branch and GitHub App Actions: Read and write. Builds run in your repository on GitHub-hosted runners.</p>
+          {buildMessage && <p role="status" className="mt-2 break-words text-[10px] text-[#a99aff]">{buildMessage}</p>}
+          {buildUrl && <a href={buildUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[10px] text-[#65d6c6]">Open build logs <ExternalLink size={11}/></a>}
           <p className="mt-2 text-[9px] leading-4 text-[#85899b]">Loading requires Contents: Read. Publishing requires Contents: Read and write; automatic PRs also require Pull requests: Read and write. Import replaces the local workspace after confirmation.</p>
           {publishMessage && <p role="status" className="mt-2 break-words text-[10px] text-[#a99aff]">{publishMessage}</p>}
           {publishUrl && <a href={publishUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[10px] text-[#65d6c6]">Open GitHub review <ExternalLink size={11}/></a>}
