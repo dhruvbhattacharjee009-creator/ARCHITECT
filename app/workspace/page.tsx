@@ -8,6 +8,7 @@ import SandboxPreview from "@/components/sandbox-preview";
 import ProviderReadiness from "@/components/provider-readiness";
 import { applyFileChange, buildChangePreview, createFileChange, getFileChangeState, rejectFileChange, type ProposedFileChange } from "@/lib/workspace/change-sets";
 import { createBuildReadyWorkspaceZip } from "@/lib/workspace/zip";
+import GitHubRepositories from "@/components/github-repositories";
 
 export default function WorkspacePage() {
   const [project, setProject] = useState<WorkspaceProject | null>(null);
@@ -235,7 +236,7 @@ export default function WorkspacePage() {
             <div className="max-h-44 overflow-auto p-2 font-mono text-[10px] leading-5">{buildChangePreview(change.baseContent, change.proposedContent).map((line, index) => <div key={index} className={line.kind === "add" ? "whitespace-pre-wrap bg-[#17332e] px-2 text-[#8de0c9]" : line.kind === "remove" ? "whitespace-pre-wrap bg-[#3a202b] px-2 text-[#f0a6b6]" : "whitespace-pre-wrap px-2 text-[#8d91a1]"}>{line.kind === "add" ? "+ " : line.kind === "remove" ? "− " : "  "}{line.text || " "}</div>)}</div>
           </div>)}</div>}
         </div>
-        <div className="px-4 pb-3"><ProviderReadiness /></div>
+        <div className="space-y-3 px-4 pb-3"><ProviderReadiness /><GitHubRepositories /></div>
         <div className="min-h-[340px] flex-1 p-3 md:p-5">{showPreview && activeFile?.path.toLowerCase().endsWith(".html") ? <SandboxPreview html={draft} /> : <textarea aria-label="File editor" spellCheck={false} value={draft} onChange={(event) => { setDraft(event.target.value); setSaved(false); }} className="h-full min-h-[320px] w-full resize-y rounded-lg border border-[#252835] bg-[#0e1018] p-4 font-mono text-xs leading-6 text-[#d9d8e5] outline-none focus:border-[#7565db]" />}</div>
         <div className="border-t border-[#252835] bg-[#0e1018]">
           <div className="flex items-center gap-2 border-b border-[#252835] px-4 py-2 text-[10px] font-semibold tracking-[.12em] text-[#969aab]"><TerminalIcon size={14}/> LOCAL FILE CONSOLE <span className="font-normal tracking-normal text-[#626779]">· not an OS shell</span></div>
