@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { readSessionCookie, sessionCookieName } from "@/lib/auth/session";
 import { routeModelRequest } from "@/lib/ai/router";
 import type { TaskKind } from "@/lib/ai/types";
 
@@ -11,6 +13,11 @@ const taskKinds: TaskKind[] = [
 ];
 
 export async function POST(request: Request) {
+  const user = readSessionCookie(cookies().get(sessionCookieName)?.value);
+  if (!user) {
+    return NextResponse.json({ error: "Sign in with GitHub before requesting AI generation." }, { status: 401 });
+  }
+
   let body: unknown;
   try {
     body = await request.json();
